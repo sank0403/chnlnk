@@ -1245,6 +1245,10 @@ async function logWriteFailure(uid, playerName, reason, details) {
 
 let leaderboardLoadedThisSession = false;
 
+// REDESIGN v107: one-shot arm for the leaderboard auto-scroll. Set ONLY by
+// the header's first-load path below; consumed by loadLeaderboard().
+let lbAutoScrollArmed = false;
+
 document.getElementById("leaderboardHeader").addEventListener("click", async function() {
     const content = document.getElementById("leaderboardContent");
     const toggle = document.getElementById("leaderboardToggle");
@@ -1254,6 +1258,7 @@ document.getElementById("leaderboardHeader").addEventListener("click", async fun
 
     if (isOpen) {
         // CLOSE
+        cancelLbAutoScroll(); // REDESIGN v107: a closed board never auto-scrolls
         content.style.maxHeight = "0px";
         winners.classList.add("hidden");
         toggle.textContent = "▼";
@@ -1262,6 +1267,7 @@ document.getElementById("leaderboardHeader").addEventListener("click", async fun
         // OPEN
 
         if (!leaderboardLoadedThisSession) {
+            lbAutoScrollArmed = true; // REDESIGN v107: fresh load may auto-scroll
             await loadLeaderboard();
             await loadPreviousMonthWinners();
             leaderboardLoadedThisSession = true;
@@ -2036,6 +2042,80 @@ async function loadPreviousMonthWinners() {
 }
 
 
+// REDESIGN v107: inner scroll box for the Monthly Leaderboard table.
+// The table is wrapped at runtime (once, idempotent) so index.html stays
+// untouched; chnlnk.css caps the box with a dvh max-height (see
+// #leaderboardScroll there) sized so the section header + Monthly Winners
+// row + box stay on screen at every phone size.
+function getLbScrollBox() {
+    const table = document.getElementById("leaderboardTable");
+    if (!table || !table.parentElement) return null;
+    if (table.parentElement.id === "leaderboardScroll") return table.parentElement;
+    const wrap = document.createElement("div");
+    wrap.id = "leaderboardScroll";
+    wrap.className = "lb-scroll";
+    table.parentElement.insertBefore(wrap, table);
+    wrap.appendChild(table);
+    return wrap;
+}
+
+// REDESIGN v107: intelligent auto-scroll. After a FRESH leaderboard load
+// (armed only by the header's first-load path), the box rests at the top
+// for ~1.5s, then smooth-scrolls WITHIN the box so the player's own row
+// lands centred. It is scheduled only for a row inside the Top 100 that
+// sits below the box's visible area — appended-row and NR players never
+// auto-scroll (their rows sit at the bottom by construction). Any manual
+// scroll of the box (wheel / touch / pointer) cancels it instantly, and
+// closing the collapsible cancels it too — it never fights the player.
+let lbAutoState = { timer: null, box: null, onManual: null, animating: false };
+
+function cancelLbAutoScroll() {
+    if (lbAutoState.timer) { clearTimeout(lbAutoState.timer); lbAutoState.timer = null; }
+    if (lbAutoState.box && lbAutoState.onManual) {
+        lbAutoState.box.removeEventListener("wheel", lbAutoState.onManual);
+        lbAutoState.box.removeEventListener("touchstart", lbAutoState.onManual);
+        lbAutoState.box.removeEventListener("pointerdown", lbAutoState.onManual);
+    }
+    if (lbAutoState.animating && lbAutoState.box) {
+        // Freeze an in-flight glide exactly where it is.
+        lbAutoState.box.scrollTo({ top: lbAutoState.box.scrollTop, behavior: "auto" });
+    }
+    lbAutoState.box = null;
+    lbAutoState.onManual = null;
+    lbAutoState.animating = false;
+}
+
+function scheduleLbAutoScroll(rowEl) {
+    cancelLbAutoScroll();
+    const box = getLbScrollBox();
+    if (!box || !rowEl) return;
+    const onManual = () => cancelLbAutoScroll();
+    lbAutoState.box = box;
+    lbAutoState.onManual = onManual;
+    box.addEventListener("wheel", onManual, { passive: true });
+    box.addEventListener("touchstart", onManual, { passive: true });
+    box.addEventListener("pointerdown", onManual);
+    lbAutoState.timer = setTimeout(() => {
+        lbAutoState.timer = null;
+        // Collapsible closed meanwhile → never scroll a hidden box.
+        const content = document.getElementById("leaderboardContent");
+        if (!content || !content.style.maxHeight || content.style.maxHeight === "0px") { cancelLbAutoScroll(); return; }
+        if (!rowEl.isConnected) { cancelLbAutoScroll(); return; }
+        const boxRect = box.getBoundingClientRect();
+        if (boxRect.height === 0) { cancelLbAutoScroll(); return; }
+        const rowRect = rowEl.getBoundingClientRect();
+        // Row already inside the visible area → nothing to do.
+        if (rowRect.bottom <= boxRect.bottom + 1) { cancelLbAutoScroll(); return; }
+        const rowTopInBox = rowRect.top - boxRect.top + box.scrollTop;
+        const target = rowTopInBox - (box.clientHeight / 2) + (rowRect.height / 2);
+        lbAutoState.animating = true;
+        box.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+        // Keep the manual-cancel listeners for the duration of the glide,
+        // then retire them.
+        setTimeout(() => { lbAutoState.animating = false; cancelLbAutoScroll(); }, 900);
+    }, 1500);
+}
+
 async function loadLeaderboard() {
     const leaderboardBody = document.getElementById("leaderboardBody");
     leaderboardBody.innerHTML = "<tr><td colspan='6'>Loading...</td></tr>";
@@ -2048,6 +2128,15 @@ async function loadLeaderboard() {
 
     const now = new Date();
     const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+    // REDESIGN v107: consume the one-shot auto-scroll arm (set only by the
+    // leaderboard header's first-load path). Name-edit reloads and later
+    // re-opens never arm it, so they never auto-scroll.
+    const autoScrollArmed = lbAutoScrollArmed;
+    lbAutoScrollArmed = false;
+
+    // REDESIGN v107: make sure the table sits in its inner scroll box.
+    getLbScrollBox();
 
     try {
         // --- A. Read current player's doc (1 read) ---
@@ -2062,7 +2151,7 @@ async function loadLeaderboard() {
             console.warn("Could not load current player doc:", e);
         }
 
-        // --- 1. Read TOP 10 (fetch 11 to compensate for admin removal) ---
+        // --- 1. Read TOP 100 (fetch 101 to compensate for admin removal) ---
         const topQ = query(
             collection(db, "leaderboard"),
             where("month", "==", monthKey),
@@ -2070,28 +2159,29 @@ async function loadLeaderboard() {
             orderBy("wins", "desc"),
             orderBy("winpct", "desc"),
             orderBy("updated", "asc"),
-            limit(11)
+            limit(101)
         );
 
         const topSnap = await getDocs(topQ);
         leaderboardBody.innerHTML = "";
 
         // Filter out admin by name
-        let top10 = [];
+        let top100 = [];
         topSnap.forEach(docSnap => {
             const d = { id: docSnap.id, ...docSnap.data() };
-            if (d.name !== ADMIN_NAME) top10.push(d);
+            if (d.name !== ADMIN_NAME) top100.push(d);
         });
 
-        // Always keep exactly 10 rows
-        top10 = top10.slice(0, 10);
+        // Always keep exactly 100 rows
+        top100 = top100.slice(0, 100);
 
-        // --- 2. Render top 10 with tie-aware ranks ---
+        // --- 2. Render top 100 with tie-aware ranks ---
+        let playerRowEl = null;
         let displayRank = 1;
-        for (let i = 0; i < top10.length; i++) {
+        for (let i = 0; i < top100.length; i++) {
             if (i > 0) {
-                const prev = top10[i - 1];
-                const curr = top10[i];
+                const prev = top100[i - 1];
+                const curr = top100[i];
 
                 const tied =
                     prev.stars === curr.stars &&
@@ -2101,7 +2191,7 @@ async function loadLeaderboard() {
                 if (!tied) displayRank = i + 1;
             }
 
-            const p = top10[i];
+            const p = top100[i];
             const row = document.createElement("tr");
 
             row.innerHTML = `
@@ -2121,38 +2211,111 @@ async function loadLeaderboard() {
                 row.style.background = "rgba(255,255,255,0.1)";
                 row.style.fontWeight = "bold";
                 row.querySelectorAll("td").forEach(td => td.classList.add("current-player-cell"));
+                playerRowEl = row; // REDESIGN v107: auto-scroll target
             }
 
             leaderboardBody.appendChild(row);
         }
 
-        // --- 3. If player is in top 10, stop here ---
-        const inTop10 = top10.some(p => p.id === currentUID);
+        // --- 3. If player is in top 100, stop here ---
+        const inTop100 = top100.some(p => p.id === currentUID);
         document.getElementById("nrNote").style.display = "none";
-        if (inTop10) return;
+        if (inTop100) {
+            // REDESIGN v107: fresh load + own row inside the Top 100 →
+            // maybe auto-scroll to it (the helper checks visibility).
+            if (autoScrollArmed && playerRowEl) scheduleLbAutoScroll(playerRowEl);
+            return;
+        }
 
-        // --- 4. Read TOP 250 (fetch 251 to compensate for admin removal) ---
-        const top250Q = query(
-            collection(db, "leaderboard"),
-            where("month", "==", monthKey),
-            orderBy("stars", "desc"),
-            orderBy("wins", "desc"),
-            orderBy("winpct", "desc"),
-            orderBy("updated", "asc"),
-            limit(251)
-        );
+        // --- 4. Build the TOP 250 set (raw fetch depth still capped at 251) ---
+        // REDESIGN v107: the old flat limit(251) fetch is now the FALLBACK.
+        // The normal path reuses the Top-100 fetch and adds one cursor query
+        // that stops AT the player (startAfter the Top-100 tail, endAt the
+        // player's own sort values, limit 150) — so a player ranked 112
+        // costs ~113 fetched docs instead of 251.
+        const fetchFlat250 = async () => {
+            const top250Q = query(
+                collection(db, "leaderboard"),
+                where("month", "==", monthKey),
+                orderBy("stars", "desc"),
+                orderBy("wins", "desc"),
+                orderBy("winpct", "desc"),
+                orderBy("updated", "asc"),
+                limit(251)
+            );
 
-        const top250Snap = await getDocs(top250Q);
+            const top250Snap = await getDocs(top250Q);
 
-        // Filter out admin by name
-        let top250 = [];
-        top250Snap.forEach(docSnap => {
-            const d = { id: docSnap.id, ...docSnap.data() };
-            if (d.name !== ADMIN_NAME) top250.push(d);
-        });
+            // Filter out admin by name
+            const arr = [];
+            top250Snap.forEach(docSnap => {
+                const d = { id: docSnap.id, ...docSnap.data() };
+                if (d.name !== ADMIN_NAME) arr.push(d);
+            });
 
-        // Always keep exactly 250 rows
-        top250 = top250.slice(0, 250);
+            // Always keep exactly 250 rows
+            return arr.slice(0, 250);
+        };
+
+        let top250 = null;
+        if (topSnap.size < 101) {
+            // Small month: the first fetch already returned the whole month.
+            top250 = [];
+            topSnap.forEach(docSnap => {
+                const d = { id: docSnap.id, ...docSnap.data() };
+                if (d.name !== ADMIN_NAME) top250.push(d);
+            });
+            top250 = top250.slice(0, 250);
+        } else if (playerData && playerData.stars !== undefined && playerData.wins !== undefined && playerData.winpct !== undefined && playerData.updated !== undefined) {
+            try {
+                // startAfter / endAt are not among the window globals
+                // index.html exposes, so pull them from the same SDK module
+                // (already loaded — this resolves from the module cache).
+                // Any failure lands in the catch → flat fallback below.
+                const fsMod = await import("https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js");
+                const rankQ = query(
+                    collection(db, "leaderboard"),
+                    where("month", "==", monthKey),
+                    orderBy("stars", "desc"),
+                    orderBy("wins", "desc"),
+                    orderBy("winpct", "desc"),
+                    orderBy("updated", "asc"),
+                    fsMod.startAfter(topSnap.docs[topSnap.docs.length - 1]),
+                    fsMod.endAt(playerData.stars, playerData.wins, playerData.winpct, playerData.updated),
+                    limit(150)
+                );
+
+                const rankSnap = await getDocs(rankQ);
+
+                // Merge first fetch + cursor fetch (dedupe by doc id),
+                // filter out admin by name, keep exactly 250 rows.
+                const seen = new Set();
+                top250 = [];
+                const pushSnap = (docSnap) => {
+                    if (seen.has(docSnap.id)) return;
+                    seen.add(docSnap.id);
+                    const d = { id: docSnap.id, ...docSnap.data() };
+                    if (d.name !== ADMIN_NAME) top250.push(d);
+                };
+                topSnap.forEach(pushSnap);
+                rankSnap.forEach(pushSnap);
+                top250 = top250.slice(0, 250);
+
+                if (rankSnap.size < 150 && !top250.some(p => p.id === currentUID)) {
+                    // The cursor window closed before the player turned up
+                    // (stale playerData values) — trust nothing, redo it
+                    // the original flat way.
+                    top250 = await fetchFlat250();
+                }
+            } catch (e) {
+                console.warn("Leaderboard cursor query failed; using flat fetch:", e);
+                top250 = await fetchFlat250();
+            }
+        } else {
+            // No usable player doc (missing or missing a sort field) →
+            // original flat fetch, behaviour identical to before.
+            top250 = await fetchFlat250();
+        }
 
         // --- 5. Check if user is in top 250 ---
         const idx = top250.findIndex(p => p.id === currentUID);
@@ -2219,7 +2382,7 @@ async function loadLeaderboard() {
         const d = top250[idx];
 
         // --- 7. Render user row as extra entry ---
-        if (rank >= 12) {
+        if (rank >= 102) {
             const spacer = document.createElement("tr");
             spacer.innerHTML = `
                 <td style="text-align:center;">⋮</td>

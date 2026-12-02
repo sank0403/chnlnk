@@ -8124,3 +8124,24 @@ body:not(.rd-compact) .enter-key-tile {
     font-weight: 700;
     white-space: nowrap;
 }
+
+/* ================================================================
+   REDESIGN v107 — Monthly Leaderboard inner scroll box.
+   #leaderboardScroll is wrapped around #leaderboardTable at runtime
+   by getLbScrollBox() in chnlnk.js (index.html untouched; the archive
+   page never creates this element, so it is unaffected).
+   The box scrolls internally. Its max-height is sized so the whole
+   leaderboard block — section header + collapsible content (this box
+   + the edit row) + the Monthly Winners row — stays on screen at
+   every phone size: the dvh fraction tracks the screen, and the
+   calc() term reserves room for everything around the box. On short
+   screens the BOX shrinks (fewer rows in the default view); the
+   winners row, which lives OUTSIDE the box, never does.
+   ================================================================ */
+#leaderboardScroll {
+    overflow-y: auto;
+    overflow-x: hidden;
+    max-height: min(50dvh, calc(100dvh - 340px));
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
