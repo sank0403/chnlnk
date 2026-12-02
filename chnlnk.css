@@ -8145,3 +8145,37 @@ body:not(.rd-compact) .enter-key-tile {
     overscroll-behavior: contain;
     scrollbar-width: thin;
 }
+
+/* ================================================================
+   REDESIGN v108 — Monthly Leaderboard pinned block.
+   #leaderboardFixed is a second table created at runtime by
+   getLbFixedBody() in chnlnk.js, inserted directly below
+   #leaderboardScroll inside #leaderboardContent (index.html
+   untouched; the archive page never creates this element, so it is
+   unaffected). It holds ONLY the appended block — the ⋮ spacer, the
+   250th-player row (NR case) and the player's own appended / NR row —
+   for players outside the Top 100, pinned under the scroll box so
+   they always see their entry with zero scrolling. syncLbPinned()
+   sets display:none whenever it has no rows, so Top-100 players get
+   no spacer, no pinned row and no empty band. Column widths are
+   copied from #leaderboardTable's rendered header at render time
+   into this table's colgroup (hence table-layout: fixed here), so
+   the columns line up with the box; the box's max-height is reduced
+   inline by this table's height, so the whole leaderboard block
+   keeps its v107 on-screen footprint and the Monthly Winners row
+   stays on screen at every phone size.
+   ================================================================ */
+#leaderboardFixed {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    color: white;
+    font-size: 14px;
+    margin: 0;
+}
+
+#leaderboardFixed td {
+    padding: 6px;
+    border-bottom: 1px solid #444;
+    text-align: center;
+}

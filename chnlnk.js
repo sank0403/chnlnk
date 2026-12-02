@@ -2059,6 +2059,78 @@ function getLbScrollBox() {
     return wrap;
 }
 
+// REDESIGN v108: pinned footer for the Monthly Leaderboard. The appended
+// block (⋮ spacer, the 250th-player row in the NR case, and the player's
+// own appended / NR row) no longer renders inside the scroll box — it goes
+// to a second table, #leaderboardFixed, created at runtime (once,
+// idempotent) directly BELOW #leaderboardScroll inside the same
+// collapsible content, so a player outside the Top 100 always sees their
+// entry with zero scrolling. The block exists ONLY for rank 101+ / NR
+// players: syncLbPinned() hides the table (display:none) whenever it has
+// no rows, so a Top-100 player gets no spacer, no pinned row and no empty
+// band — their row lives inside the box, exactly as v107.
+function getLbFixedBody() {
+    const box = getLbScrollBox();
+    if (!box || !box.parentElement) return null;
+    let table = document.getElementById("leaderboardFixed");
+    if (!table) {
+        table = document.createElement("table");
+        table.id = "leaderboardFixed";
+        table.innerHTML = "<tbody id=\"leaderboardFixedBody\"></tbody>";
+        box.parentElement.insertBefore(table, box.nextSibling);
+        hookLbResize();
+    }
+    return table.tBodies[0] || null;
+}
+
+// REDESIGN v108: keep the pinned block aligned and the block's total
+// on-screen height identical to v107. Column widths are copied from the
+// main table's rendered header cells into the fixed table's colgroup
+// (its CSS uses table-layout: fixed), so rank/name/stars/wins/winpct line
+// up with the box. The squeeze lands on the box: its max-height cap is
+// reduced inline by the pinned table's exact height, so header + winners
+// + box + pinned block keep the v107 footprint at every phone size. With
+// no pinned rows the table hides and the box cap returns to the CSS rule.
+function syncLbPinned() {
+    const box = getLbScrollBox();
+    const table = document.getElementById("leaderboardFixed");
+    if (!box || !table) return;
+    const body = table.tBodies[0];
+    if (!body || body.rows.length === 0) {
+        table.style.display = "none";
+        box.style.maxHeight = "";
+        return;
+    }
+    table.style.display = "";
+    const main = document.getElementById("leaderboardTable");
+    if (main && main.tHead && main.tHead.rows[0]) {
+        let cg = table.querySelector("colgroup");
+        if (!cg) {
+            cg = document.createElement("colgroup");
+            table.insertBefore(cg, table.firstChild);
+        }
+        const ths = main.tHead.rows[0].cells;
+        while (cg.children.length < ths.length) cg.appendChild(document.createElement("col"));
+        while (cg.children.length > ths.length) cg.removeChild(cg.lastChild);
+        for (let i = 0; i < ths.length; i++) {
+            cg.children[i].style.width = ths[i].getBoundingClientRect().width + "px";
+        }
+    }
+    const h = table.offsetHeight;
+    box.style.maxHeight = "calc(min(50dvh, 100dvh - 340px) - " + h + "px)";
+}
+
+// REDESIGN v108: a viewport resize changes the main table's column widths
+// (and the pinned block's height); re-sync so alignment and the winners
+// fit survive rotation/resizing. Registered once, when the fixed table is
+// first created.
+let lbResizeHooked = false;
+function hookLbResize() {
+    if (lbResizeHooked) return;
+    lbResizeHooked = true;
+    window.addEventListener("resize", () => syncLbPinned());
+}
+
 // REDESIGN v107: intelligent auto-scroll. After a FRESH leaderboard load
 // (armed only by the header's first-load path), the box rests at the top
 // for ~1.5s, then smooth-scrolls WITHIN the box so the player's own row
@@ -2137,6 +2209,16 @@ async function loadLeaderboard() {
 
     // REDESIGN v107: make sure the table sits in its inner scroll box.
     getLbScrollBox();
+
+    // REDESIGN v108: start every load with an empty pinned block (table
+    // hidden, box cap back to the CSS rule); the rank 101+ / NR paths
+    // below fill it and re-sync. Falls back to the main body if the fixed
+    // table cannot be created, preserving the v107 placement.
+    const fixedBody = getLbFixedBody() || leaderboardBody;
+    if (fixedBody !== leaderboardBody) {
+        fixedBody.innerHTML = "";
+        syncLbPinned();
+    }
 
     try {
         // --- A. Read current player's doc (1 read) ---
@@ -2327,7 +2409,7 @@ async function loadLeaderboard() {
                 <td style="text-align:center;">⋮</td>
                 <td></td><td></td><td></td><td></td>
             `;
-            leaderboardBody.appendChild(spacer);
+            fixedBody.appendChild(spacer);
 
             // 250th player
             const last = top250[top250.length - 1];
@@ -2339,7 +2421,7 @@ async function loadLeaderboard() {
                 <td>${last.wins}</td>
                 <td>${last.winpct}%</td>
             `;
-            leaderboardBody.appendChild(lastRow);
+            fixedBody.appendChild(lastRow);
 
             // NR row
             const userRow = document.createElement("tr");
@@ -2353,7 +2435,8 @@ async function loadLeaderboard() {
             userRow.style.background = "rgba(255,255,255,0.1)";
             userRow.style.fontWeight = "bold";
             userRow.querySelectorAll("td").forEach(td => td.classList.add("current-player-cell"));
-            leaderboardBody.appendChild(userRow);
+            fixedBody.appendChild(userRow);
+            syncLbPinned(); // REDESIGN v108: pin the NR block under the box
 
             document.getElementById("nrNote").style.display = "inline";
             return;
@@ -2388,7 +2471,7 @@ async function loadLeaderboard() {
                 <td style="text-align:center;">⋮</td>
                 <td></td><td></td><td></td><td></td>
             `;
-            leaderboardBody.appendChild(spacer);
+            fixedBody.appendChild(spacer);
         }
 
         const row = document.createElement("tr");
@@ -2408,7 +2491,8 @@ async function loadLeaderboard() {
         row.style.fontWeight = "bold";
         row.querySelectorAll("td").forEach(td => td.classList.add("current-player-cell"));
 
-        leaderboardBody.appendChild(row);
+        fixedBody.appendChild(row);
+        syncLbPinned(); // REDESIGN v108: pin the appended row under the box
 
     } catch (err) {
         console.error("Leaderboard error:", err);
