@@ -8169,13 +8169,14 @@ body:not(.rd-compact) .enter-key-tile {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    color: white;
-    font-size: 14px;
+    color: var(--rd-text);
+    font-size: 12px;
     margin: 0;
 }
 
 #leaderboardFixed td {
-    padding: 6px;
-    border-bottom: 1px solid #444;
+    padding: 5px 4px;
+    border-bottom: 1px solid var(--rd-line);
+    overflow-wrap: anywhere;
     text-align: center;
 }
