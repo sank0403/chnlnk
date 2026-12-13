@@ -8280,3 +8280,56 @@ body.rd-zoomed #board::-webkit-scrollbar-thumb {
     background: #3A3A40;
     border-radius: 2px;
 }
+
+/* ============================================================
+   REDESIGN v114 (2026-12-13, from Sankar): the compact zoom
+   button must not stay visible/active over a modal. The chip
+   is absolutely positioned inside the board and previously
+   had a higher stacking order than the class-based modal
+   family, so the bare 🔍 could show through/above their
+   scrims. Hide it (without moving it or touching zoom state)
+   whenever any blocking modal/popup overlay is open, in
+   either game. CSS can detect every such surface:
+   - .active: Help/Timed (.modal), Summary, Invite/F&F
+     (.hintmodal), Giveaway (.addmodal), Timed alert
+     (.timemodal), Archive picker (.pastmodal), and their
+     scrims (#overlay..#overlay5);
+   - :not(.hidden): first-time name, feedback, Safety Net
+     saver and streak popups;
+   - existence in the DOM: dynamically built dynamite/generic
+     popups, life-trade modal and edit-name popup;
+   - inline display:flex: migration modal;
+   - loader not yet display:none.
+   Transient, non-blocking notices (install tip, error and
+   thank-you toasts, bonus/life/dynamite animations) are not
+   modals and deliberately do not hide the zoom button.
+   visibility (not display) keeps the chip's exact geometry,
+   so it returns in place with zoom state preserved.
+   ============================================================ */
+body:has(
+    .modal.active,
+    .summary.active,
+    .hintmodal.active,
+    .addmodal.active,
+    .timemodal.active,
+    .pastmodal.active,
+    #overlay.active,
+    #overlay1.active,
+    #overlay2.active,
+    #overlay3.active,
+    #overlay4.active,
+    #overlay5.active,
+    #namePopup:not(.hidden),
+    #feedbackPopup:not(.hidden),
+    #netSaverPopup:not(.hidden),
+    #streakPopup:not(.hidden),
+    .dynamite-popup,
+    #life-trade-modal,
+    #nameEditContainer,
+    #migrationModal[style*="display: flex"],
+    #migrationModal[style*="display:flex"],
+    #loader:not([style*="display: none"]):not([style*="display:none"])
+) #rdZoomBtn {
+    visibility: hidden;
+    pointer-events: none;
+}

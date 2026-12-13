@@ -2472,9 +2472,14 @@ function fitArchiveTiles() {
 
 // =========================
 // REDESIGN v99 (Sankar): COMPACT LAYOUT, archive form — the
-// legend only. Same trigger as the main game: the first
-// fitArchiveTiles() that can measure a real tile decides, ONCE
-// per load; under 25px the legend hides (CSS body.rd-compact)
+// legend only. The first fitArchiveTiles() that can measure a
+// real tile decides, ONCE per load; under 28px the legend hides
+// (CSS body.rd-compact). v114: archive threshold is 28px while
+// the main game stays 25px (Sankar, 2026-12-13) — a submitter
+// credit line can squeeze an archive chain just under the old
+// 25px cliff while a near-identical uncredited chain stays just
+// above it, so neighbouring archive days disagreed on compact
+// mode (and therefore on the 🔍 zoom button).
 // and the freed column splits 80/20 — the re-anchored solver
 // hands the board its share as tile size, the keyboard's share
 // is added to --keyh. The archive's lives row is untouched and
@@ -2503,7 +2508,7 @@ function archMaybeLatchCompact() {
     var w = tileEl.getBoundingClientRect().width;
     if (!(w > 0)) { return; }
     archCompactDecided = true;
-    if (w >= 25) { return; } // v102: threshold 25px (was 30px in v99 — same trigger as the main game)
+    if (w >= 28) { return; } // v114: archive threshold 28px (main stays 25px; submitter-credit cliff — see header comment)
     // REDESIGN v103: the archive's compact freed ONLY the legend
     // (height + its offset) — the legend is now removed in every
     // mode and its column already went to the keys in non-compact
