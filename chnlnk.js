@@ -5264,6 +5264,13 @@ function fitBoardTiles() {
     var board = document.getElementById("board");
     var row = document.getElementById("boardfirst");
     if (!board || !row) { return; }
+    // REDESIGN v111: while the compact board is zoomed, the
+    // normal fit must not run — it would reset --tile to the
+    // tiny compact size. The zoom refit only tracks viewport
+    // height changes (toolbar/rotation) into the locked board
+    // footprint and re-derives the zoom tile size for the
+    // current width; everything else stays put.
+    if (rdZoomed) { rdZoomRefit(); return; }
     // REDESIGN v71: the tile fit below must never see a strip that a
     // previous rdStripPoolPass grew — reset it to its CSS height first,
     // so every run starts from the same fixed CSS box (40px since v72).
@@ -5421,6 +5428,107 @@ function rdMaybeLatchCompact() {
     if (livesRow) { freed -= Math.max(0, livesRow.getBoundingClientRect().height - livesBefore); }
     rdApplyKeyBoost(freed);
     fitBoardTiles();
+    rdEnsureZoomChip();
+}
+
+// =========================
+// REDESIGN v111 (Sankar): COMPACT-MODE BOARD ZOOM. Compact
+// mode only (the latch above): a round magnifier chip on the
+// board panel's top-right corner. Tap it and ONLY the tile
+// area expands — tiles grow to the width-fit size (capped at
+// 56px so they never get cartoonish on very wide screens;
+// Sankar's case is the Z Fold 8 inner display in a browser
+// tab, where width slack is huge), #board locks to its
+// current footprint height and becomes its own vertical
+// scroll box, and everything else — header, nav, status
+// row, strip, keyboard — stays fixed; the page never
+// scrolls. Tap again and the fit solver restores the exact
+// normal compact board. Starts unzoomed on every load; no
+// persistence, no auto-scroll on guesses. The chip lives in
+// a plain relative wrapper around #board (created here at
+// latch time, so non-compact loads never get either
+// element) — outside the scrolling tile area, so it can
+// never scroll away. Icon (v112, Sankar's pick): the 🔍 emoji
+// with a small + when unzoomed, 🔍 with a small − and the
+// highlighted chip tint when zoomed.
+// =========================
+var rdZoomed = false;
+var rdZoomLastH = 0;
+
+function rdEnsureZoomChip() {
+    if (document.getElementById("rdZoomBtn")) { return; }
+    var board = document.getElementById("board");
+    if (!board || !board.parentNode) { return; }
+    var wrap = document.createElement("div");
+    wrap.className = "rd-boardwrap";
+    board.parentNode.insertBefore(wrap, board);
+    wrap.appendChild(board);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "rdZoomBtn";
+    btn.setAttribute("aria-label", "Zoom board");
+    btn.setAttribute("aria-pressed", "false");
+    btn.innerHTML = '<span class="rd-zoom-emoji" aria-hidden="true">🔍</span>';
+    btn.addEventListener("click", rdToggleZoom);
+    wrap.appendChild(btn);
+}
+
+function rdZoomTileSize() {
+    var row = document.getElementById("boardfirst");
+    if (!row) { return 0; }
+    var maxLen = Math.max(wordone.length, wordtwo.length, wordthree.length, wordfour.length, wordfive.length, wordsix.length, wordlast.length);
+    var rowStyle = getComputedStyle(row);
+    // Same inner-width measure as fitBoardTiles(), less a 6px
+    // reserve for the zoomed board's thin scrollbar, so the
+    // widest row can never overflow sideways.
+    var inner = row.clientWidth - (parseFloat(rowStyle.paddingLeft) || 0) - (parseFloat(rowStyle.paddingRight) || 0) - 6;
+    if (!(maxLen > 0) || !(inner > 0)) { return 0; }
+    var gap = parseFloat(rowStyle.columnGap) || 5;
+    var widthFit = (inner - (maxLen - 1) * gap) / maxLen;
+    return Math.floor(Math.min(widthFit, 56) * 100) / 100;
+}
+
+function rdZoomRefit() {
+    var board = document.getElementById("board");
+    if (!board) { return; }
+    var dh = window.innerHeight - rdZoomLastH;
+    if (dh) {
+        var h = board.getBoundingClientRect().height + dh;
+        if (h < 110) { h = 110; }
+        board.style.height = h + "px";
+        rdZoomLastH = window.innerHeight;
+    }
+    var size = rdZoomTileSize();
+    if (size > 0) { board.style.setProperty("--tile", size + "px"); }
+    board.style.setProperty("--spread", "0px");
+}
+
+function rdToggleZoom() {
+    var board = document.getElementById("board");
+    var btn = document.getElementById("rdZoomBtn");
+    if (!board || !btn) { return; }
+    if (!rdZoomed) {
+        var size = rdZoomTileSize();
+        if (!(size > 0)) { return; }
+        // Lock the footprint BEFORE growing the tiles, so the
+        // column height never changes and the page can't scroll.
+        board.style.height = board.getBoundingClientRect().height + "px";
+        rdZoomLastH = window.innerHeight;
+        rdZoomed = true;
+        document.body.classList.add("rd-zoomed");
+        board.style.setProperty("--tile", size + "px");
+        board.style.setProperty("--spread", "0px");
+        board.scrollTop = 0;
+        btn.innerHTML = '<span class="rd-zoom-emoji" aria-hidden="true">🔍</span>';
+        btn.setAttribute("aria-pressed", "true");
+    } else {
+        rdZoomed = false;
+        document.body.classList.remove("rd-zoomed");
+        board.style.height = "";
+        btn.innerHTML = '<span class="rd-zoom-emoji" aria-hidden="true">🔍</span>';
+        btn.setAttribute("aria-pressed", "false");
+        fitBoardTiles();
+    }
 }
 
 // REDESIGN v71 (Sankar): pooled space goes to the STRIP. The tile fit

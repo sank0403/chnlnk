@@ -2393,6 +2393,12 @@ function fitArchiveTiles() {
     var board = document.getElementById("board");
     var row = document.getElementById("boardfirst");
     if (!board || !row) return;
+    // REDESIGN v111: while the compact board is zoomed, the
+    // normal fit must not run — it would reset the tile size
+    // to the tiny compact size. The zoom refit only tracks
+    // viewport height changes into the locked board footprint
+    // and re-derives the zoom tile size for the current width.
+    if (archZoomed) { archZoomRefit(); return; }
     var maxLen = Math.max(wordone.length, wordtwo.length, wordthree.length, wordfour.length, wordfive.length, wordsix.length, wordlast.length);
     if (!(maxLen > 0)) return;
     var smallBoard = !!board.querySelector(".tilesmall");
@@ -2507,6 +2513,111 @@ function archMaybeLatchCompact() {
     // stays its constant 3 (the legend's old offset).
     document.body.classList.add("rd-compact");
     fitArchiveTiles();
+    archEnsureZoomChip();
+}
+
+// =========================
+// REDESIGN v111 (Sankar): COMPACT-MODE BOARD ZOOM, archive
+// form — identical to the main game's rd* zoom (see
+// chnlnk.js): compact mode only, a round magnifier chip on
+// the board panel's top-right corner, outside the scrolling
+// tile area; tap to expand ONLY the tile area (tiles to the
+// width-fit size, capped at 56px), #board locked to its
+// current footprint as its own vertical scroll box, the
+// rest of the game fixed and the page never scrolling; tap
+// again and the fit solver restores the exact normal
+// compact board. Starts unzoomed on every load.
+// =========================
+var archZoomed = false;
+var archZoomLastH = 0;
+
+function archEnsureZoomChip() {
+    if (document.getElementById("rdZoomBtn")) { return; }
+    var board = document.getElementById("board");
+    if (!board || !board.parentNode) { return; }
+    var wrap = document.createElement("div");
+    wrap.className = "rd-boardwrap";
+    board.parentNode.insertBefore(wrap, board);
+    wrap.appendChild(board);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "rdZoomBtn";
+    btn.setAttribute("aria-label", "Zoom board");
+    btn.setAttribute("aria-pressed", "false");
+    btn.innerHTML = '<span class="rd-zoom-emoji" aria-hidden="true">🔍</span>';
+    btn.addEventListener("click", archToggleZoom);
+    wrap.appendChild(btn);
+}
+
+function archZoomApply(size) {
+    // Mirror fitArchiveTiles()' apply(): `size` is the ACTIVE
+    // tile size (the small size on small boards).
+    var board = document.getElementById("board");
+    var smallBoard = !!board.querySelector(".tilesmall, .voweltilesmall");
+    var RATIO = 0.757;
+    var large = smallBoard ? size / RATIO : size;
+    board.style.setProperty("--tile", (Math.floor(large * 100) / 100) + "px");
+    board.style.setProperty("--tile-small", (Math.floor(size * 100) / 100) + "px");
+    board.style.setProperty("--spread", "0px");
+}
+
+function archZoomTileSize() {
+    var board = document.getElementById("board");
+    var row = document.getElementById("boardfirst");
+    if (!board || !row) { return 0; }
+    var maxLen = Math.max(wordone.length, wordtwo.length, wordthree.length, wordfour.length, wordfive.length, wordsix.length, wordlast.length);
+    if (!(maxLen > 0)) { return 0; }
+    var boardStyle = getComputedStyle(board);
+    var rowStyle = getComputedStyle(row);
+    // Same inner-width measure as fitArchiveTiles(), less a
+    // 6px reserve for the zoomed board's thin scrollbar, so
+    // the widest row can never overflow sideways.
+    var inner = board.clientWidth - (parseFloat(boardStyle.paddingLeft) || 0) - (parseFloat(boardStyle.paddingRight) || 0) - (parseFloat(rowStyle.paddingLeft) || 0) - (parseFloat(rowStyle.paddingRight) || 0) - 6;
+    if (!(inner > 0)) { return 0; }
+    var gap = parseFloat(rowStyle.columnGap) || 5;
+    var widthFit = (inner - (maxLen - 1) * gap) / maxLen;
+    return Math.floor(Math.min(widthFit, 56) * 100) / 100;
+}
+
+function archZoomRefit() {
+    var board = document.getElementById("board");
+    if (!board) { return; }
+    var dh = window.innerHeight - archZoomLastH;
+    if (dh) {
+        var h = board.getBoundingClientRect().height + dh;
+        if (h < 110) { h = 110; }
+        board.style.height = h + "px";
+        archZoomLastH = window.innerHeight;
+    }
+    var size = archZoomTileSize();
+    if (size > 0) { archZoomApply(size); }
+}
+
+function archToggleZoom() {
+    var board = document.getElementById("board");
+    var btn = document.getElementById("rdZoomBtn");
+    if (!board || !btn) { return; }
+    if (!archZoomed) {
+        var size = archZoomTileSize();
+        if (!(size > 0)) { return; }
+        // Lock the footprint BEFORE growing the tiles, so the
+        // column height never changes and the page can't scroll.
+        board.style.height = board.getBoundingClientRect().height + "px";
+        archZoomLastH = window.innerHeight;
+        archZoomed = true;
+        document.body.classList.add("rd-zoomed");
+        archZoomApply(size);
+        board.scrollTop = 0;
+        btn.innerHTML = '<span class="rd-zoom-emoji" aria-hidden="true">🔍</span>';
+        btn.setAttribute("aria-pressed", "true");
+    } else {
+        archZoomed = false;
+        document.body.classList.remove("rd-zoomed");
+        board.style.height = "";
+        btn.innerHTML = '<span class="rd-zoom-emoji" aria-hidden="true">🔍</span>';
+        btn.setAttribute("aria-pressed", "false");
+        fitArchiveTiles();
+    }
 }
 
 (function() {

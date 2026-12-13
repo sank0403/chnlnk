@@ -4218,17 +4218,22 @@ input:checked + .slider:before {
     text-decoration: line-through;
 }
 
-/* Correct-key green (REDESIGN P1, approved by Sankar and applied in
-   chnlnk.js: processInput adds .key-correct when a guess is found, and
-   the restore loop re-applies it for found letters). This rule follows
-   .key-tile.disabled above with equal specificity, so on a correct key
-   (which carries both classes) the green wins and the strike clears. */
+/* Correct keys (v110, Sankar: "The green on keyboard is again
+   confusing... A right letter shud also mimic the wrong key
+   behavior"): a found letter's key now renders exactly like a
+   wrong/eliminated key — same declarations as the winning
+   .key-tile.disabled rule. The class is still added by
+   processInput/restore; it just renders as used. Board tiles
+   stay green. All three .key-tile.key-correct layers carry this
+   same mirror so no cascade path can leak the old green. */
 .key-tile.key-correct {
-    background: var(--rd-green);
-    border-color: var(--rd-green);
-    color: #0B2E17;
+    background: #141416;
+    border: none;
+    color: #7E7E87;
     opacity: 1;
-    text-decoration: none;
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+    box-shadow: none;
 }
 
 /* Vowel keys: amber family instead of the old red outline */
@@ -5393,7 +5398,10 @@ h1.title-scale .title-link {
     padding: 0;
     border: none;
     border-radius: 8px;
-    background: var(--mx-key);
+    /* v110: available-key shade lightened #3A3A40 -> #4E4E58 (players
+       found available letters tough to see). Unlocked vowels share this
+       face via .key-tile; --mx-key itself is unchanged (toggle track). */
+    background: #4E4E58;
     color: #fff;
     font-size: 15px;
     font-weight: 700;
@@ -5406,8 +5414,8 @@ h1.title-scale .title-link {
     cursor: pointer;
 }
 
-.key-tile:hover { background: var(--mx-key); box-shadow: none; }
-.key-tile:active { background: var(--mx-key); box-shadow: none; transform: scale(.95); }
+.key-tile:hover { background: #4E4E58; box-shadow: none; }
+.key-tile:active { background: #4E4E58; box-shadow: none; transform: scale(.95); }
 
 /* Unlocked vowels (mockup .key.vowelready) */
 .key-tile.key-tile-enabled {
@@ -5452,14 +5460,15 @@ h1.title-scale .title-link {
     font-weight: 900;
 }
 
-/* Correct keys (mockup .key.correct) — last, so green wins over
-   struck / locked / ready-ring alike (REDESIGN P1 preserved). */
+/* Correct keys — v110: mimic wrong keys exactly (see the first
+   .key-tile.key-correct layer); no green on the keyboard. */
 .key-tile.key-correct {
-    background: var(--mx-green-tile);
+    background: #141416;
     border: none;
-    color: #fff;
+    color: #7E7E87;
     opacity: 1;
-    text-decoration: none;
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
     box-shadow: none;
 }
 
@@ -5468,7 +5477,7 @@ h1.title-scale .title-link {
     min-height: 36px;
     border: none;
     border-radius: 8px;
-    background: var(--mx-key);
+    background: #4E4E58; /* v110: matches available letter keys */
     color: #fff;
     font-size: 15px;
     font-weight: 700;
@@ -7337,7 +7346,10 @@ body.archive-page #board .correct.poptile { animation: rdTileFlip .45s ease; }
    - CORRECT keys: re-asserted with declarations identical to
      the rule above, because this layer's .disabled would
      otherwise override it by source order at equal
-     specificity. Computed values are unchanged.
+     specificity. (v110 supersedes the green: correct keys now
+     carry declarations identical to .disabled — a right letter
+     mimics a wrong key on the keyboard; board tiles stay
+     green.)
 
    One shared layer for both games: the archive's keyboard
    uses the same classes, and v77 also adds the one-line
@@ -7364,12 +7376,15 @@ body.archive-page #board .correct.poptile { animation: rdTileFlip .45s ease; }
     box-shadow: none;
 }
 
+/* v110: correct keys mimic wrong keys — identical declarations
+   to .key-tile.disabled above; keyboard green removed. */
 .key-tile.key-correct {
-    background: var(--mx-green-tile);
+    background: #141416;
     border: none;
-    color: #fff;
+    color: #7E7E87;
     opacity: 1;
-    text-decoration: none;
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
     box-shadow: none;
 }
 /* ============================================================
@@ -8179,4 +8194,89 @@ body:not(.rd-compact) .enter-key-tile {
     border-bottom: 1px solid var(--rd-line);
     overflow-wrap: anywhere;
     text-align: center;
+}
+
+/* ============================================================
+   REDESIGN v111 (2026-12-13, from Sankar): COMPACT-MODE BOARD
+   ZOOM. On wide-but-short screens (his Z Fold 8 inner display
+   in a browser tab) the height-constrained fit renders tiles
+   under 25px, compact latches, and the chain is tiny in a
+   wide panel. Compact mode ONLY: a round magnifier chip sits
+   inside the board panel's top-right corner (created at runtime
+   by rdEnsureZoomChip() / archEnsureZoomChip() when compact
+   latches — non-compact pages never get the element, so their
+   layout is untouched). The chip lives in .rd-boardwrap, a
+   plain relative wrapper the JS puts around #board at latch
+   time, so it is OUTSIDE the scrolling tile area and can
+   never scroll away. Tap: body.rd-zoomed — the JS locks
+   #board to its current footprint height, grows --tile to
+   the width-fit size (capped, see the JS), and #board
+   becomes its own vertical scroll box (below). Only the
+   tile area scrolls; header, nav, status row, strip and
+   keyboard stay fixed and the page itself never scrolls.
+   Tap again: exact normal compact board restored by the fit
+   solver. Archive gets the identical feature (shared CSS).
+   ============================================================ */
+.rd-boardwrap { position: relative; }
+#rdZoomBtn {
+    position: absolute;
+    /* v112: wholly inside the board panel in both states — no
+       straddle over the status row / dynamite section above. */
+    top: 6px;
+    right: 6px;
+    width: 34px;
+    height: 34px;
+    /* v113: just the emoji — no chip face, ring or tint in either
+       state; the box remains only as the invisible tap target. */
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    z-index: 6;
+    -webkit-tap-highlight-color: transparent;
+}
+/* v112/v113: Sankar's bare 🔍 emoji — no circle, no +/− badge. */
+.rd-zoom-emoji {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    line-height: 1;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+}
+/* Archive board sits 10px inside its full-width wrapper, so add
+   that margin to the chip offset to keep it 6px inside the panel. */
+body.archive-page #rdZoomBtn { right: 16px; }
+/* v112 narrow compact screens: slightly smaller chip, tucked to
+   the corner, and a long top word shifts 12px left so the chip
+   laps only empty panel/tile corner — never the last letter. */
+@media (max-width: 380px) {
+    #rdZoomBtn {
+        top: 3px;
+        right: 3px;
+        width: 30px;
+        height: 30px;
+    }
+    body.archive-page #rdZoomBtn { right: 13px; }
+    .rd-zoom-emoji { font-size: 16px; }
+        body.rd-compact #boardfirst:has(> :nth-child(9)) {
+        transform: translateX(-12px);
+    }
+}
+body:not(.rd-compact) #rdZoomBtn { display: none; }
+body.rd-zoomed #board {
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+body.rd-zoomed #board::-webkit-scrollbar { width: 4px; }
+body.rd-zoomed #board::-webkit-scrollbar-thumb {
+    background: #3A3A40;
+    border-radius: 2px;
 }
