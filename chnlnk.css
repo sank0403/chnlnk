@@ -8305,30 +8305,20 @@ body.rd-zoomed #board::-webkit-scrollbar-thumb {
    modals and deliberately do not hide the zoom button.
    visibility (not display) keeps the chip's exact geometry,
    so it returns in place with zoom state preserved.
+   v118 (2026-12-14, Sankar): scope narrowed to the 4 TRUE
+   modals only — Help (#modal), Summary, Invite (.hintmodal),
+   Play Past Chains (.pastmodal) — main game only. Every
+   other popup/message now gets a dimmed background with
+   nothing disappearing (see v118 block at end of file);
+   the chip stays visible there, dimmed under the popup
+   scrim. Timer confirmation (#timedmodal, also .modal) is
+   a popup for this rule, hence #modal by id, not .modal.
    ============================================================ */
-body:has(
-    .modal.active,
+body:not(.archive-page):has(
+    #modal.active,
     .summary.active,
     .hintmodal.active,
-    .addmodal.active,
-    .timemodal.active,
-    .pastmodal.active,
-    #overlay.active,
-    #overlay1.active,
-    #overlay2.active,
-    #overlay3.active,
-    #overlay4.active,
-    #overlay5.active,
-    #namePopup:not(.hidden),
-    #feedbackPopup:not(.hidden),
-    #netSaverPopup:not(.hidden),
-    #streakPopup:not(.hidden),
-    .dynamite-popup,
-    #life-trade-modal,
-    #nameEditContainer,
-    #migrationModal[style*="display: flex"],
-    #migrationModal[style*="display:flex"],
-    #loader:not([style*="display: none"]):not([style*="display:none"])
+    .pastmodal.active
 ) #rdZoomBtn {
     visibility: hidden;
     pointer-events: none;
@@ -8390,30 +8380,17 @@ body:has(
    hiding under a modal does not consume either). The v114
    chip rule and the scrim z-index above
    remain in force (dark backdrop + click blocking).
+   v118 (2026-12-14, Sankar): scope narrowed to the 4 TRUE
+   modals only (Help #modal, Summary, Invite, Play Past
+   Chains), main game only, not applicable to archive.
+   Popups/messages get a dimmed background, nothing
+   disappears — see v118 block at end of file.
    ============================================================ */
-body:has(
-    .modal.active,
+body:not(.archive-page):has(
+    #modal.active,
     .summary.active,
     .hintmodal.active,
-    .addmodal.active,
-    .timemodal.active,
-    .pastmodal.active,
-    #overlay.active,
-    #overlay1.active,
-    #overlay2.active,
-    #overlay3.active,
-    #overlay4.active,
-    #overlay5.active,
-    #namePopup:not(.hidden),
-    #feedbackPopup:not(.hidden),
-    #netSaverPopup:not(.hidden),
-    #streakPopup:not(.hidden),
-    .dynamite-popup,
-    #life-trade-modal,
-    #nameEditContainer,
-    #migrationModal[style*="display: flex"],
-    #migrationModal[style*="display:flex"],
-    #loader:not([style*="display: none"]):not([style*="display:none"])
+    .pastmodal.active
 ) :is(
     .header-row,
     #submitter,
@@ -8437,3 +8414,114 @@ body:has(
     visibility: hidden !important;
     pointer-events: none !important;
 }
+
+/* ============================================================
+   REDESIGN v118 (2026-12-14, from Sankar): "The 4 true
+   modals hide everything underneath: Help, Summary, Invite
+   and the Play Past Chains modal. Everything else — popups,
+   messages etc — gets a dimmed background... all components
+   dim, nothing disappears... not applicable to archive."
+   Supersedes the v114/v115 scope (both rules above narrowed
+   to the 4 true modals, main game only).
+
+   Popup group (everything that is not a true modal):
+   Giveaway (.addmodal), Timed alert (.timemodal), Timer
+   confirmation (#timedmodal — .modal class but a popup
+   here), name/feedback/Safety-Net-saver/streak popups,
+   dynamically built dynamite/generic/Stats-Retrieved
+   popups (.dynamite-popup), life-trade, edit-name,
+   migration modal, loader. Their own scrims already dim
+   the background (class-family scrims z-4; high-z popup
+   scrims rgba(0,0,0,.6) at z-9999+).
+
+   Two things must still be fixed for the popup group:
+   (1) modalhide() is called by the class-family popup
+       openers (Giveaway / Timed alert / Timer confirmation)
+       and sets tiles/connectors/keyboard/strip/status to
+       inline visibility:hidden — under a popup NOTHING may
+       disappear, so force the background set visible while
+       a popup is open and no true modal is. !important
+       beats the inline styles. Elements legitimately
+       display:none (install tip when not showing, submitter
+       credit when absent) stay gone — visibility cannot
+       resurrect display:none. The :not(:has(true modal))
+       guard keeps the v115 hide rule supreme when a popup
+       sits over a true modal (e.g. edit-name over Summary).
+   (2) The zoom chip (z-6) and install tip (z-900) would
+       paint bright above the class-family popup scrims
+       (z-4). Demote both to z-3 while a popup is open so
+       they dim beneath the scrim like every other
+       component, and make them non-tappable. Both return
+       to their normal stacking/geometry on close; tip
+       once-ever/dismissal logic untouched.
+   ============================================================ */
+body:not(.archive-page):has(
+    .addmodal.active,
+    .timemodal.active,
+    #timedmodal.active,
+    #namePopup:not(.hidden),
+    #feedbackPopup:not(.hidden),
+    #netSaverPopup:not(.hidden),
+    #streakPopup:not(.hidden),
+    .dynamite-popup,
+    #life-trade-modal,
+    #nameEditContainer,
+    #migrationModal[style*="display: flex"],
+    #migrationModal[style*="display:flex"],
+    #loader:not([style*="display: none"]):not([style*="display:none"])
+):not(:has(
+        #modal.active,
+        .summary.active,
+        .hintmodal.active,
+        .pastmodal.active
+    )) :is(
+    .header-row,
+    #submitter,
+    #stats,
+    #top-resources,
+    .top-stack,
+    .rd-boardwrap,
+    #board,
+    #boardfirst,
+    #boardsecond,
+    #boardthird,
+    #boardforth,
+    #boardfifth,
+    #boardsixth,
+    #boardlast,
+    .connector.vertical-glow,
+    #answer,
+    .keyboard-row,
+    .install-tip
+) {
+    visibility: visible !important;
+}
+body:not(.archive-page):has(
+    .addmodal.active,
+    .timemodal.active,
+    #timedmodal.active,
+    #namePopup:not(.hidden),
+    #feedbackPopup:not(.hidden),
+    #netSaverPopup:not(.hidden),
+    #streakPopup:not(.hidden),
+    .dynamite-popup,
+    #life-trade-modal,
+    #nameEditContainer,
+    #migrationModal[style*="display: flex"],
+    #migrationModal[style*="display:flex"],
+    #loader:not([style*="display: none"]):not([style*="display:none"])
+):not(:has(
+        #modal.active,
+        .summary.active,
+        .hintmodal.active,
+        .pastmodal.active
+    )) :is(#rdZoomBtn, .install-tip) {
+    z-index: 3;
+    pointer-events: none;
+}
+
+
+/* v118 calendar swipe (Sankar): horizontal swipes on the calendar
+   area move months (chnlnk.js); pan-y keeps vertical modal
+   scrolling native while horizontal movement reaches the handler. */
+#pastmodal #archive-scroller { touch-action: pan-y; }

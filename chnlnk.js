@@ -4753,22 +4753,62 @@ function setupMonthNavigation() {
     updateButtons();
 
     // ⭐ < goes to OLDER (left)
-    prevBtn.onclick = () => {
+    function goPrevMonth() {
         if (currentMonthIndex > 0) {
             currentMonthIndex--;
             updateMonthPosition();
             updateButtons();
         }
-    };
+    }
 
     // ⭐ > goes to NEWER (right)
-    nextBtn.onclick = () => {
+    function goNextMonth() {
         if (currentMonthIndex < months.length - 1) {
             currentMonthIndex++;
             updateMonthPosition();
             updateButtons();
         }
-    };
+    }
+
+    prevBtn.onclick = goPrevMonth;
+    nextBtn.onclick = goNextMonth;
+
+    // v118 (Sankar): swipe left/right on the calendar area moves
+    // months — left = next (newer), right = previous (older), same
+    // bounds as the arrow buttons. Horizontal-dominant movement of
+    // 40px+ only, so vertical modal scrolling is unaffected; a
+    // swipe never triggers the day-cell tap underneath it.
+    const scroller = document.getElementById("archive-scroller");
+    if (scroller) {
+        let touchStartX = null;
+        let touchStartY = null;
+        scroller.ontouchstart = (e) => {
+            if (e.touches.length !== 1) { touchStartX = null; return; }
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        };
+        scroller.ontouchend = (e) => {
+            if (touchStartX === null || !e.changedTouches.length) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            touchStartX = null;
+            if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+            e.preventDefault();
+            scroller._lastSwipeAt = Date.now();
+            if (dx < 0) goNextMonth(); else goPrevMonth();
+        };
+        // Swallow the click a swipe would otherwise fire on a day
+        // cell (capture phase, attached once — setup re-runs per open).
+        if (!scroller.dataset.swipeClickGuard) {
+            scroller.dataset.swipeClickGuard = "1";
+            scroller.addEventListener("click", (e) => {
+                if (Date.now() - (scroller._lastSwipeAt || 0) < 400) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }, true);
+        }
+    }
 }
 
 function updateMonthPosition() {
