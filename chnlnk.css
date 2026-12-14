@@ -8525,3 +8525,25 @@ body:not(.archive-page):has(
    area move months (chnlnk.js); pan-y keeps vertical modal
    scrolling native while horizontal movement reaches the handler. */
 #pastmodal #archive-scroller { touch-action: pan-y; }
+
+/* ============================================================
+   v119 — Locked vowel tile fill (Sankar, 2026-12-14).
+   Players constantly crib that vowels and consonants are hard
+   to differentiate in the redesign: the original's strong red
+   vowel border was unmistakable, but red now means wrong/loss
+   in the new system and cannot come back. One subtle change
+   only: locked vowel tiles gain an amber fill — option C
+   (28%) in v119, softened to option A (14%) in v120 after
+   Sankar found C spoiled the aesthetics. Dotted border and
+   lock glyph retained exactly, unlocked vowels and consonants
+   unchanged. Scoped to hidden locked vowel tiles only
+   (.disabled is the game's locked marker, removed at unlock,
+   so the fill disappears on unlock); :not() guards keep
+   correct/failed/given/mystery tiles on their own colours
+   even if classes ever coexist. Archive shares this CSS and
+   gets the same treatment.
+   ============================================================ */
+#board .voweltile.disabled:not(.correct):not(.failed):not(.starting):not(.mystery),
+#board .voweltilesmall.disabled:not(.correct):not(.failed):not(.starting):not(.mystery) {
+    background: rgba(245, 184, 61, 0.14);
+}
