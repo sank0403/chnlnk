@@ -2243,7 +2243,7 @@ div.scroll {
     font-size: 12px;
     scroll-behavior: smooth;
     text-align: justify;
-    max-height: 80vh;
+    max-height: 80dvh;
     /* limits height to 80% of the viewport */
     overflow-y: auto;
     /* enables vertical scrolling */
@@ -2262,7 +2262,7 @@ div.scroll {
     background-color: black;
     width: 400px;
     max-width: 100%;
-    max-height: 95vh;
+    max-height: 95dvh;
     /* or whatever height you want */
     overflow-y: auto;
     /* enables vertical scrolling */
@@ -4276,7 +4276,7 @@ input:checked + .slider:before {
 }
 
 .modal {
-    max-height: 92vh;
+    max-height: 92dvh;
     display: flex;
     flex-direction: column;
 }
@@ -4288,7 +4288,7 @@ input:checked + .slider:before {
 }
 
 .summary {
-    max-height: 94vh;
+    max-height: 94dvh;
 }
 
 .modal-header,
