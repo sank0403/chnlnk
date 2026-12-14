@@ -8333,3 +8333,107 @@ body:has(
     visibility: hidden;
     pointer-events: none;
 }
+
+/* ============================================================
+   REDESIGN v115 (2026-12-14, from Sankar): with a modal open
+   the keyboard goes inactive but the tile/board area stayed
+   active. Root cause: the modal scrims (#overlay..#overlay5)
+   are position:fixed with z-index AUTO, inside #game before
+   the board in DOM order; only the modal box carries z-5.
+   In compact mode the runtime zoom wrapper (.rd-boardwrap,
+   position:relative, z-auto) sits AFTER the scrims, so the
+   wrapper + board panel painted ABOVE the scrim: full
+   brightness, hit-testable, and the zoomed board even
+   scrolled behind the modal. (Non-compact board is static
+   and already dimmed correctly; tiles/keyboard/strip/status
+   are hidden by modalhide() either way.)
+   Fix: give the scrims an explicit z-index of 4 — above all
+   background layout (wrapper z-auto, Timer z-0, shield /
+   hint-bulb z-1/2, all hidden or meant to dim under a
+   modal) and below the modal box (z-5), the zoom chip (z-6,
+   hidden under modals by the v114 rule above), the install
+   tip (z-900, deliberately left floating over modals per
+   Sankar) and the high-z popup/toast/loader family.
+   Inactive scrims are opacity:0 + pointer-events:none, so
+   this changes nothing when no modal is open. Shared CSS:
+   archive's Help scrim gets the same stacking, so the
+   archive compact board dims under it too.
+   ============================================================ */
+#overlay,
+#overlay1,
+#overlay2,
+#overlay3,
+#overlay4,
+#overlay5 {
+    z-index: 4;
+}
+
+/* ============================================================
+   REDESIGN v115 amendment (2026-12-14, from Sankar): "make
+   everything invisible similar to keyboard." modalhide()
+   already hides tiles/connectors, keyboard rows, the feedback
+   strip and (main) the status row for the class-based modal
+   family, but the header, nav row, board panel and submitter
+   credit stayed visible (dimmed), and the high-z popup family
+   does not call modalhide() at all. While ANY overlay from
+   the v114 inventory is open, hide the complete background
+   layout set in both games. visibility (not display) keeps
+   every box in place for an exact restore on close;
+   !important is required because modalshow() leaves inline
+   visibility:visible on board rows/connectors/keyboard/strip/
+   status, which would otherwise override this rule (and let
+   explicitly-visible children paint through a hidden board).
+   Sankar then added the install tip to the same treatment:
+   it too is invisible while a modal is open and returns
+   exactly as before on close (visibility only — its
+   once-ever showing and x-dismissal logic are untouched and
+   hiding under a modal does not consume either). The v114
+   chip rule and the scrim z-index above
+   remain in force (dark backdrop + click blocking).
+   ============================================================ */
+body:has(
+    .modal.active,
+    .summary.active,
+    .hintmodal.active,
+    .addmodal.active,
+    .timemodal.active,
+    .pastmodal.active,
+    #overlay.active,
+    #overlay1.active,
+    #overlay2.active,
+    #overlay3.active,
+    #overlay4.active,
+    #overlay5.active,
+    #namePopup:not(.hidden),
+    #feedbackPopup:not(.hidden),
+    #netSaverPopup:not(.hidden),
+    #streakPopup:not(.hidden),
+    .dynamite-popup,
+    #life-trade-modal,
+    #nameEditContainer,
+    #migrationModal[style*="display: flex"],
+    #migrationModal[style*="display:flex"],
+    #loader:not([style*="display: none"]):not([style*="display:none"])
+) :is(
+    .header-row,
+    #submitter,
+    #stats,
+    #top-resources,
+    .top-stack,
+    .rd-boardwrap,
+    #board,
+    #boardfirst,
+    #boardsecond,
+    #boardthird,
+    #boardforth,
+    #boardfifth,
+    #boardsixth,
+    #boardlast,
+    .connector.vertical-glow,
+    #answer,
+    .keyboard-row,
+    .install-tip
+) {
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
