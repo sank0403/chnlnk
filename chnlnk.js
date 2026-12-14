@@ -1862,7 +1862,11 @@ async function loaddynamites() {
 
         // Stat Retrieve Block
        // if (Number(localStorage.totalclplayed ?? 0) < Number(d.ztplayed) || Number(localStorage.monthclplayed ?? 0) < Number(d.played)){
-		if (Number(localStorage.totalclplayed ?? 0) < Number(d.ztplayed)){	
+		if (Number(localStorage.totalclplayed ?? 0) < Number(d.ztplayed)){
+            // v117: name rides the retrieval too (admin merge: the
+            // record's name becomes the device name, so a merged
+            // player is back as their old name, not the new one)
+            localStorage.playerName = d.name;
             localStorage.cldynamite = d.dynamite;
             localStorage.monthclplayed = d.played;
             localStorage.monthclstars = d.stars;
@@ -1989,7 +1993,8 @@ function statsRetreival() {
     popup.innerHTML = `
         <div class="dynamite-popup-inner">
             <h2>📶 Stats Retreived ✅ </h2>
-			<p>Congrats! Your Stats are successfully retreived.</p><br>
+			<p>Congrats! Your Stats are successfully retreived.</p>
+			<p>You are back as ${localStorage.playerName}</p><br>
 			<button id="closeDynamitePopup">OK</button>
         </div>
     `;
