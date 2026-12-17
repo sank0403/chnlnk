@@ -1596,7 +1596,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             row.innerHTML = `
                 <td>${rank}</td>
-                <td>${p.name}</td>
+                <td>${p.name}${isYou ? clubMilestoneOwnBadge(p) : clubMilestoneBadge(p)}</td>
                 <td>${p.stars}</td>
                 <td>${p.wins}</td>
                 <td>${p.winpct}%</td>
@@ -2193,6 +2193,225 @@ function scheduleLbAutoScroll(rowEl) {
     }, 1500);
 }
 
+
+// ============================================================
+// v121 — Milestone Clubs 365/500/750/1000 (Sankar,
+// 2026-12-17): players whose TOTAL days played reaches a
+// milestone earn a permanent golden seal badge next to their
+// name on the leaderboard (Monthly Top 100, pinned/appended
+// tail, NR row and Friends & Family), plus a one-time
+// celebration popup per milestone. NO dynamites (Sankar is
+// limiting them) and NO gameplay perk. Summary and archive
+// unchanged.
+// ACTIVATION TIMING (Sankar): badge+popup only after total
+// games == milestone AND it's a new game — e.g. the 750
+// badge/popup shows on day 751's new-game load, NOT at the
+// end of game 750; nothing shows on the crossing day itself.
+// The popup sets the local cl<N>PopupShown flag and writes
+// clubMilestone:<N> (merge) to the player's own leaderboard
+// doc once (365 also writes legacy club365:true). A row shows
+// the HIGHEST activated milestone seal: doc.clubMilestone >=
+// milestone, or (365 only) legacy doc.club365 === true, or
+// ztplayed > milestone (fallback for a missed activation
+// write / admin stats merge past a milestone — that path
+// earns the badge with no popup, accepted). Own row also
+// badges on local flags / local total. Ghost/synthetic rows
+// carry none of these and never badge.
+// Seal (Sankar: 20px, number IN the seal, thinnest border):
+// scalloped gold rosette r(theta) = 46.5 + 3.2*cos(16*theta),
+// gradient #F9D976 -> #F5B83D -> #E8A51F, inner face radial
+// #FBE39A -> #F6C453 -> #EFA92A, number centred (35 units,
+// 26 for 1000), border stroke-width 3.5 in the tier colour:
+// 365 dark gold, 500 green, 750 blue, 1000 red. Gradient ids
+// are suffixed per seal so re-renders never reference a
+// removed node.
+// ============================================================
+const CLUB_MILESTONES = [
+    { n: 365, border: "#7A5200", perk: 1 },
+    { n: 500, border: "#1F9D4D", perk: 2 },
+    { n: 750, border: "#2E7CF6", perk: 3 },
+    { n: 1000, border: "#D92B2B", perk: 4 }
+];
+let clubSealSeq = 0;
+const CLUB_SEAL_PATH = "M99.70,50.00 L99.05,51.93 L97.34,53.73 L95.20,55.35 L93.37,56.87 L92.47,58.45 L92.70,60.25 L93.80,62.35 L95.16,64.67 L96.05,66.99 L95.92,69.02 L94.58,70.55 L92.31,71.56 L89.71,72.24 L87.44,72.94 L86.00,74.06 L85.52,75.81 L85.74,78.18 L86.11,80.84 L86.05,83.32 L85.14,85.14 L83.32,86.05 L80.84,86.11 L78.18,85.74 L75.81,85.52 L74.06,86.00 L72.94,87.44 L72.24,89.71 L71.56,92.31 L70.55,94.58 L69.02,95.92 L66.99,96.05 L64.67,95.16 L62.35,93.80 L60.25,92.70 L58.45,92.47 L56.87,93.37 L55.35,95.20 L53.73,97.34 L51.93,99.05 L50.00,99.70 L48.07,99.05 L46.27,97.34 L44.65,95.20 L43.13,93.37 L41.55,92.47 L39.75,92.70 L37.65,93.80 L35.33,95.16 L33.01,96.05 L30.98,95.92 L29.45,94.58 L28.44,92.31 L27.76,89.71 L27.06,87.44 L25.94,86.00 L24.19,85.52 L21.82,85.74 L19.16,86.11 L16.68,86.05 L14.86,85.14 L13.95,83.32 L13.89,80.84 L14.26,78.18 L14.48,75.81 L14.00,74.06 L12.56,72.94 L10.29,72.24 L7.69,71.56 L5.42,70.55 L4.08,69.02 L3.95,66.99 L4.84,64.67 L6.20,62.35 L7.30,60.25 L7.53,58.45 L6.63,56.87 L4.80,55.35 L2.66,53.73 L0.95,51.93 L0.30,50.00 L0.95,48.07 L2.66,46.27 L4.80,44.65 L6.63,43.13 L7.53,41.55 L7.30,39.75 L6.20,37.65 L4.84,35.33 L3.95,33.01 L4.08,30.98 L5.42,29.45 L7.69,28.44 L10.29,27.76 L12.56,27.06 L14.00,25.94 L14.48,24.19 L14.26,21.82 L13.89,19.16 L13.95,16.68 L14.86,14.86 L16.68,13.95 L19.16,13.89 L21.82,14.26 L24.19,14.48 L25.94,14.00 L27.06,12.56 L27.76,10.29 L28.44,7.69 L29.45,5.42 L30.98,4.08 L33.01,3.95 L35.33,4.84 L37.65,6.20 L39.75,7.30 L41.55,7.53 L43.13,6.63 L44.65,4.80 L46.27,2.66 L48.07,0.95 L50.00,0.30 L51.93,0.95 L53.73,2.66 L55.35,4.80 L56.87,6.63 L58.45,7.53 L60.25,7.30 L62.35,6.20 L64.67,4.84 L66.99,3.95 L69.02,4.08 L70.55,5.42 L71.56,7.69 L72.24,10.29 L72.94,12.56 L74.06,14.00 L75.81,14.48 L78.18,14.26 L80.84,13.89 L83.32,13.95 L85.14,14.86 L86.05,16.68 L86.11,19.16 L85.74,21.82 L85.52,24.19 L86.00,25.94 L87.44,27.06 L89.71,27.76 L92.31,28.44 L94.58,29.45 L95.92,30.98 L96.05,33.01 L95.16,35.33 L93.80,37.65 L92.70,39.75 L92.47,41.55 L93.37,43.13 L95.20,44.65 L97.34,46.27 L99.05,48.07 Z";
+
+function clubSealHTML(px, milestone) {
+    const id = "clubSeal" + (++clubSealSeq);
+    // Toast-size badge (72px, winged perk toast): same thinnest
+    // 3.5 tier border as the leaderboard 20px and popup 40px
+    // seals (Sankar: "Keep same here too"). Expanded viewBox
+    // keeps the full stroke inside the frame instead of clipping
+    // its outer half at the viewBox edge.
+    const large = px >= 72;
+    return `<span class="club-sealwrap${px > 20 ? " club-sealwrap-lg" : ""}" title="${milestone.n} Club">`
+        + `<svg viewBox="${large ? "-5 -5 110 110" : "0 0 100 100"}" width="${px}" height="${px}" aria-hidden="true">`
+        + `<defs>`
+        + `<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1">`
+        + `<stop offset="0" stop-color="#F9D976"/><stop offset="0.48" stop-color="#F5B83D"/><stop offset="1" stop-color="#E8A51F"/>`
+        + `</linearGradient>`
+        + `<radialGradient id="${id}f" cx="0.5" cy="0.42" r="0.65">`
+        + `<stop offset="0" stop-color="#FBE39A"/><stop offset="0.7" stop-color="#F6C453"/><stop offset="1" stop-color="#EFA92A"/>`
+        + `</radialGradient></defs>`
+        + `<path d="${CLUB_SEAL_PATH}" fill="url(#${id}g)" stroke="${milestone.border}" stroke-width="3.5"/>`
+        + `<circle cx="50" cy="50" r="36.5" fill="url(#${id}f)" stroke="rgba(146,94,4,0.65)" stroke-width="2"/>`
+        + `<text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="inherit" font-size="${milestone.n >= 1000 ? 26 : 35}" font-weight="800" letter-spacing="-1" fill="#2A1E05">${milestone.n}</text>`
+        + `</svg></span>`;
+}
+
+// Highest activated milestone for a leaderboard doc, or null.
+// NOT at ztplayed == milestone (crossing-day evening, before
+// activation): only once clubMilestone on the doc reaches it
+// (written when that milestone's next-day popup shows), the
+// legacy club365 field (365 only), or ztplayed has moved past
+// it (fallback). Ghost/synthetic rows carry none of these.
+function clubHighestMilestone(p) {
+    if (!p) return null;
+    let best = null;
+    for (const m of CLUB_MILESTONES) {
+        if (Number(p.clubMilestone) >= m.n
+            || (m.n === 365 && p.club365 === true)
+            || Number(p.ztplayed) > m.n) best = m;
+    }
+    return best;
+}
+
+// Badge for another player's leaderboard row.
+function clubMilestoneBadge(p) {
+    const m = clubHighestMilestone(p);
+    return m ? clubSealHTML(20, m) : "";
+}
+
+// Own row: doc state, plus local activation flags (set when a
+// milestone popup shows) and local total past a milestone.
+function clubMilestoneOwnBadge(p) {
+    let best = clubHighestMilestone(p);
+    const localTotal = Number(localStorage.totalclplayed || 0);
+    for (const m of CLUB_MILESTONES) {
+        if ((localStorage["cl" + m.n + "PopupShown"] || localTotal > m.n)
+            && (!best || m.n > best.n)) best = m;
+    }
+    return best ? clubSealHTML(20, best) : "";
+}
+
+// v122 — Milestone Club free-mistake perk (Sankar,
+// 2026-12-17): progressive monthly allowance by TOTAL played
+// (>=365: 1, >=500: 2, >=750: 3, >=1000: 4). Eligibility is
+// computed from local totalclplayed at mistake time, so a
+// player whose stats Sankar restores on a new phone (e.g.
+// total 380) carries the perk with the restored total —
+// nothing is added to the stats-retrieved block and there is
+// NO server tracking. Usage is localStorage only: perkMonth
+// ("YYYY-MM") + perkUsed, evaluated ONLY when the perk could
+// fire (wrong guess + Safety Net inactive): a month mismatch
+// resets the count — no daily/load check. The perk fires
+// ONLY when the Safety Net is inactive: net active absorbs
+// the mistake first as before and the perk is untouched; if
+// the net is then down and another mistake follows in the
+// same game, the perk can fire — up to two forgiven mistakes
+// in one game. Allowance exhausted (used >= limit) -> life
+// lost as normal. Timed Mode timeout (handleMomentumFailure)
+// does NOT use the perk: a timeout is not a mistake guess.
+// Archive has no perk (separate JS, untouched).
+function clubPerkTier() {
+    const total = Number(localStorage.totalclplayed || 0);
+    let best = null;
+    for (const m of CLUB_MILESTONES) {
+        if (total >= m.n) best = m;
+    }
+    return best;
+}
+
+// Consume one free mistake if available; returns
+// { tier, remaining } or null (no tier / allowance spent).
+function tryClubPerkSave() {
+    const tier = clubPerkTier();
+    if (!tier) return null;
+    const now = new Date();
+    const month = now.getFullYear() + "-"
+        + String(now.getMonth() + 1).padStart(2, "0");
+    if (localStorage.perkMonth !== month) {
+        localStorage.perkMonth = month;
+        localStorage.perkUsed = 0;
+    }
+    const used = Number(localStorage.perkUsed || 0) || 0;
+    if (used >= tier.perk) return null;
+    localStorage.perkUsed = used + 1;
+    return { tier: tier, remaining: tier.perk - used - 1 };
+}
+
+// One-time celebration popup + badge activation per milestone:
+// total played exactly == milestone and a NEW game (today's
+// chain not finished — essentially the next day), that
+// milestone's popup never shown before. Guesses already made
+// do NOT block it: the poller defers ~1.8s+ around load
+// popups, and a fast first guess must not lose the celebration
+// forever (after finishing, total has moved past the milestone
+// and it could never show; an admin merge jumping total past a
+// milestone likewise earns the badge via fallback, no popup).
+// Deferred while any other modal/popup is up (name, Safety
+// Net saver, generic/stats/dynamite popups from
+// loaddynamites, ...) and first checked after a short delay so
+// those async load popups land first; retries while the
+// conditions hold or the retry budget runs out. On show: local
+// flag set + clubMilestone:<N> merged onto the own leaderboard
+// doc once (badge then renders for everyone; ztplayed >
+// milestone is the fallback if that write ever misses).
+let clubPopupArmed = false;
+function maybeShowClubMilestonePopup() {
+    if (clubPopupArmed) return;
+    const total = Number(localStorage.totalclplayed || 0);
+    const milestone = CLUB_MILESTONES.find(m => m.n === total);
+    if (!milestone) return;
+    const flag = "cl" + milestone.n + "PopupShown";
+    if (localStorage[flag]) return;
+    clubPopupArmed = true;
+    let tries = 0;
+    const attempt = () => {
+        // Conditions may have moved on (played/finished meanwhile).
+        if (localStorage[flag]) return;
+        if (Number(localStorage.totalclplayed || 0) !== milestone.n) return;
+        if (localStorage.getItem("gameovercl" + days) == 1) return;
+        const busy = netSaverPending
+            || document.querySelector(".dynamite-popup")
+            || (typeof anyModalOpen === "function" && anyModalOpen());
+        if (busy) {
+            if (++tries <= 40) setTimeout(attempt, 700);
+            return;
+        }
+        localStorage[flag] = 1;
+        // Activate the badge for other players: clubMilestone on
+        // the own leaderboard doc (merge; the regular stats
+        // submit also merges, so the field persists). 365 also
+        // writes legacy club365:true for older cached clients.
+        // Best effort — ztplayed > milestone badges anyway.
+        try {
+            const uid = (typeof auth !== "undefined" && auth.currentUser)
+                ? auth.currentUser.uid : null;
+            if (uid && typeof setDoc === "function" && typeof doc === "function") {
+                const data = { clubMilestone: milestone.n };
+                if (milestone.n === 365) data.club365 = true;
+                setDoc(doc(db, "leaderboard", uid), data, { merge: true })
+                    .catch(() => {});
+            }
+        } catch (e) { /* badge fallback covers a missed write */ }
+        const popup = document.createElement("div");
+        popup.className = "dynamite-popup";
+        popup.innerHTML = `
+            <div class="dynamite-popup-inner">
+                <h2>🏆 ${milestone.n} Club!</h2>
+                <p>${milestone.n} days of <strong>CHN LNK</strong> — Thank You for playing!</p>
+                <p>You've earned your ${clubSealHTML(40, milestone)} badge and ${milestone.perk} free mistake${milestone.perk === 1 ? "" : "s"} every month when your Safety Net is inactive.</p><br>
+                <button id="closeClubMilestonePopup">OK</button>
+            </div>
+        `;
+        document.body.appendChild(popup);
+        document.getElementById("closeClubMilestonePopup").onclick = () => popup.remove();
+    };
+    // Let loaddynamites' async popups (generic/stats/dynamite)
+    // land first; attempt() then defers until the coast is clear.
+    setTimeout(attempt, 1800);
+}
+
 async function loadLeaderboard() {
     const leaderboardBody = document.getElementById("leaderboardBody");
     leaderboardBody.innerHTML = "<tr><td colspan='6'>Loading...</td></tr>";
@@ -2288,7 +2507,7 @@ async function loadLeaderboard() {
                     displayRank === 3 ? "🥉" :
                     displayRank
                 }</td>
-                <td>${p.name}</td>
+                <td>${p.name}${p.id === currentUID ? clubMilestoneOwnBadge(p) : clubMilestoneBadge(p)}</td>
                 <td>${p.stars}</td>
                 <td>${p.wins}</td>
                 <td>${p.winpct}%</td>
@@ -2421,7 +2640,7 @@ async function loadLeaderboard() {
             const lastRow = document.createElement("tr");
             lastRow.innerHTML = `
                 <td>250</td>
-                <td>${last.name}</td>
+                <td>${last.name}${clubMilestoneBadge(last)}</td>
                 <td>${last.stars}</td>
                 <td>${last.wins}</td>
                 <td>${last.winpct}%</td>
@@ -2432,7 +2651,7 @@ async function loadLeaderboard() {
             const userRow = document.createElement("tr");
             userRow.innerHTML = `
                 <td>NR*</td>
-                <td>${currentPlayerName}</td>
+                <td>${currentPlayerName}${clubMilestoneOwnBadge(playerData)}</td>
                 <td>${playerData?.stars ?? "-"}</td>
                 <td>${playerData?.wins ?? "-"}</td>
                 <td>${playerData?.winpct ?? "-"}%</td>
@@ -2487,7 +2706,7 @@ async function loadLeaderboard() {
                 rank === 3 ? "🥉" :
                 rank
             }</td>
-            <td>${d.name}</td>
+            <td>${d.name}${clubMilestoneOwnBadge(d)}</td>
             <td>${d.stars}</td>
             <td>${d.wins}</td>
             <td>${d.winpct}%</td>
@@ -2513,6 +2732,10 @@ function showGame() {
   // REDESIGN v66: a deferred Safety Net Saver offer (set in onGameLoad)
   // appears over the revealed game.
   if (netSaverPending) showNetSaverPopup();
+  // v121: Milestone Club celebration — once per milestone, on
+  // load of the new game after total played reaches it
+  // (defers around other popups).
+  maybeShowClubMilestonePopup();
   // REDESIGN v97: a restored mid-game already at 2+ guesses gets the
   // one-time install tip on load, so those players aren't skipped.
   // Finished games (gameovercl set for today, win or lose) excluded.
@@ -2622,7 +2845,8 @@ function updateAnswer(text) {
     // agreed yellow messages; the game's own original wording for all other messages.
     const fbText = text.replace(/<[^>]*>/g, " ").toLowerCase();
     let fbKind = "fb-info";
-    if (/great going|you won/.test(fbText)) fbKind = "fb-win";
+    if (/club perk/.test(fbText)) fbKind = "fb-info"; // v122: forgiven mistake is yellow, not red "life lost"
+    else if (/great going|you won/.test(fbText)) fbKind = "fb-win";
     else if (/isn't in the chain|out of lives|life lost|last life alert/.test(fbText)) fbKind = "fb-wrong";
     else if (/^correct/.test(fbText)) fbKind = "fb-correct";
     else if (/vowels are now unlocked|vowels stay locked|vowels unlock once all consonants are found/.test(fbText)) fbKind = "fb-locked";
@@ -3140,10 +3364,85 @@ function showMysteryAdded() {
 function showSafetyNetPopup() {
     const pop = document.createElement("div");
     pop.id = "life-restored"; // reuse same styling
-    pop.innerText = "SAFETY NET ACTIVE — NO LIFE LOST!";
+    // v122 amendment (Sankar): the dash is replaced by the actual
+    // active Safety Net icon — gold shield (#F5B83D) with dark
+    // tick (#121214), same shield SVG as the lives-row badge in
+    // its active state.
+    pop.innerHTML = "SAFETY NET ACTIVE "
+        + `<span class="safety-net-toast-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true">`
+        + `<path d="M12 2.8 4.5 5.4v5.4c0 4.8 3.2 8.4 7.5 10.4 4.3-2 7.5-5.6 7.5-10.4V5.4Z" fill="#F5B83D"/>`
+        + `<path d="M8.8 11.6 11 13.8l4.2-4.6" stroke="#121214" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`
+        + `</svg></span>`
+        + " NO LIFE LOST!";
     document.body.appendChild(pop);
 
     setTimeout(() => pop.remove(), 2000);
+}
+
+// v122 amendment (Sankar, 2026-12-17): the club perk save gets
+// the Safety Net treatment — the black centre toast that shows
+// and disappears — carrying the actual milestone badge large
+// (72px, tier number + border) with WHITE angel wings (his
+// pick over gold). One wing in a 132x92 box, base at
+// lower-left sweeping up-right, mirrored for the left side;
+// layered feather leaves: primaries, secondaries, coverts.
+function clubWingSVG(side) {
+    const bx = 10, by = 66; // feather root
+    function feather(tx, ty, w, bow) {
+        const mx = (bx + tx) / 2, my = (by + ty) / 2;
+        const dx = tx - bx, dy = ty - by, len = Math.hypot(dx, dy);
+        const px = -dy / len, py = dx / len;
+        const c1x = mx + px * w + bow, c1y = my + py * w;
+        const c2x = mx - px * w * 0.55 + bow, c2y = my - py * w * 0.55;
+        return `M${bx},${by} Q${c1x.toFixed(1)},${c1y.toFixed(1)} ${tx},${ty} Q${c2x.toFixed(1)},${c2y.toFixed(1)} ${bx},${by} Z`;
+    }
+    const primaries = [
+        [130, 6, 11], [126, 24, 11], [116, 42, 10.5], [102, 58, 10], [84, 70, 9.5], [64, 78, 9]
+    ];
+    const secondaries = [
+        [104, 18, 10], [98, 36, 10], [86, 52, 9.5], [70, 64, 9]
+    ];
+    const coverts = [
+        [76, 26, 9], [66, 42, 8.5], [54, 56, 8]
+    ];
+    const gid = "clubWing" + (++clubSealSeq) + side;
+    const stroke = "rgba(120,132,155,0.55)";
+    let paths = "";
+    for (const [tx, ty, w] of primaries)
+        paths += `<path d="${feather(tx, ty, w, 6)}" fill="url(#${gid})" stroke="${stroke}" stroke-width="1.4"/>`;
+    for (const [tx, ty, w] of secondaries)
+        paths += `<path d="${feather(tx, ty, w, 4)}" fill="url(#${gid})" stroke="${stroke}" stroke-width="1.3" opacity="0.96"/>`;
+    for (const [tx, ty, w] of coverts)
+        paths += `<path d="${feather(tx, ty, w, 2)}" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.2"/>`;
+    const flip = side === "L" ? ' transform="translate(132,0) scale(-1,1)"' : "";
+    return `<svg viewBox="0 0 132 92" width="104" height="73" aria-hidden="true">`
+        + `<defs><linearGradient id="${gid}" x1="0" y1="1" x2="1" y2="0">`
+        + `<stop offset="0" stop-color="#C9D1DF"/><stop offset="0.55" stop-color="#EDF0F6"/><stop offset="1" stop-color="#FFFFFF"/>`
+        + `</linearGradient></defs><g${flip}>${paths}</g></svg>`;
+}
+
+function showClubPerkPopup(tier, remaining) {
+    const show = () => {
+        // Latest toast wins: never stack two #life-restored toasts.
+        document.querySelectorAll("#life-restored").forEach(el => el.remove());
+        const pop = document.createElement("div");
+        pop.id = "life-restored"; // reuse same styling
+        pop.className = "club-perk-toast";
+        pop.innerHTML = `<div class="club-perk-emblem">`
+            + `<span class="club-perk-wing club-perk-wing-l">${clubWingSVG("L")}</span>`
+            + `<span class="club-perk-badge">${clubSealHTML(72, tier)}</span>`
+            + `<span class="club-perk-wing club-perk-wing-r">${clubWingSVG("R")}</span>`
+            + `</div>`
+            + `<div class="club-perk-text">${tier.n} CLUB PERK — NO LIFE LOST! (${remaining} LEFT THIS MONTH)</div>`;
+        document.body.appendChild(pop);
+
+        setTimeout(() => pop.remove(), 2000);
+    };
+    // Guess 6 arms the Mystery Letter in this same processInput
+    // call, and its toast would land on top of this one: defer
+    // the perk toast until the Mystery toast has had its 2s.
+    if (Number(localStorage.clguesscnt) === 6) setTimeout(show, 2100);
+    else show();
 }
 
 // REDESIGN v80: Safety Net shield state colours -- the single swap points
@@ -6936,8 +7235,17 @@ function processInput(e) {
     }
 	const { hintAvailable } = getHintState();
     if (LetterFound == 0) {
-		shakeBoard(); // REDESIGN v54: the mockup's board shake on a wrong guess (his Safety Net branch below included, as in the mockup)
-		if (!hintAvailable) {
+		const clubPerk = (!hintAvailable && Number(localStorage.cllivescnt) < 5)
+			? tryClubPerkSave() : null; // v122: free mistake, net inactive only
+		if (clubPerk) {
+			// v122 amendment (Sankar): same black centre toast as
+			// the Safety Net save ("SAFETY NET ACTIVE — NO LIFE
+			// LOST!"), with the large winged milestone badge. The
+			// toast replaces the strip message — strip stays blank,
+			// exactly as on a net save.
+			showClubPerkPopup(clubPerk.tier, clubPerk.remaining);
+		}
+		else if (!hintAvailable) {
 			localStorage.cllivescnt = Number(localStorage.cllivescnt) + 1;
 			document.getElementById("answer").style.color = "lightgray";
 			switch (Number(localStorage.cllivescnt)) {

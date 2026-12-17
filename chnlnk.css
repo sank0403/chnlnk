@@ -8547,3 +8547,106 @@ body:not(.archive-page):has(
 #board .voweltilesmall.disabled:not(.correct):not(.failed):not(.starting):not(.mystery) {
     background: rgba(245, 184, 61, 0.14);
 }
+
+/* ============================================================
+   v121 — Milestone Club golden seal badges (Sankar,
+   2026-12-17). 20x20px scalloped gold seal with the milestone
+   number inside (365/500/750/1000), tier-coloured thinnest
+   border (stroke-width 3.5, colours in chnlnk.js), next to
+   the name on leaderboard rows (Monthly, pinned tail, F&F);
+   40px in the one-time celebration popup. The 14px wrap
+   height (overflow visible) is what keeps leaderboard rows
+   at their 28px height while the seal renders full-size.
+   Name cells go nowrap so the seal never wraps under a long
+   name. Summary/archive unchanged (no seal markup there).
+   ============================================================ */
+.club-sealwrap {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    margin-left: 5px;
+    white-space: nowrap;
+    line-height: 1;
+    height: 14px;
+    overflow: visible;
+}
+.club-sealwrap-lg { height: 40px; }
+.club-sealwrap svg {
+    display: block;
+    flex: none;
+    filter: drop-shadow(0 1px 1.5px rgba(0,0,0,0.5));
+}
+#leaderboardBody td:nth-child(2),
+#leaderboardFixedBody td:nth-child(2),
+#ffBody td:nth-child(2) {
+    white-space: nowrap;
+}
+
+/* ============================================================
+   v122 amendment — club perk save toast (Sankar, 2026-12-17).
+   The perk save mirrors the Safety Net save: black centre
+   toast (#life-restored, amber text, 2s lifePop) showing the
+   actual milestone badge large (72px) with white angel wings
+   (SVG generated in chnlnk.js clubWingSVG), text below. The
+   toast is display-only: pointer-events none on #life-restored
+   so it never blocks centre taps (the net toast blocked them
+   for its 2s before this). Wing bases tuck behind the badge
+   (negative margins, badge z-2), wings tilted 6deg.
+   ============================================================ */
+#life-restored {
+    pointer-events: none;
+}
+#life-restored.club-perk-toast {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+.club-perk-emblem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.club-perk-wing {
+    display: block;
+    flex: none;
+    line-height: 0;
+}
+.club-perk-wing svg {
+    display: block;
+    flex: none;
+}
+.club-perk-wing-l {
+    margin-right: -26px;
+    transform: rotate(6deg);
+}
+.club-perk-wing-r {
+    margin-left: -26px;
+    transform: rotate(-6deg);
+}
+.club-perk-badge {
+    position: relative;
+    z-index: 2;
+    line-height: 0;
+}
+.club-perk-badge .club-sealwrap {
+    margin-left: 0;
+    height: 72px;
+}
+.club-perk-text {
+    text-align: center;
+}
+/* Safety Net save toast: active shield icon inline where the
+   dash was (gold shield, dark tick — lives-row active state). */
+.safety-net-toast-icon {
+    display: inline-flex;
+    vertical-align: -9px;
+    margin: 0 4px;
+    line-height: 0;
+}
+.safety-net-toast-icon svg {
+    width: 38px;
+    height: 38px;
+    display: block;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.55));
+}
