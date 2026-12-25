@@ -5944,6 +5944,41 @@ if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function
 //     tiles, then calm with the letters still lit. No sparkles,
 //     hat, confetti or bubbles. The sequence waits while a
 //     modal/popup is up so it is not spent behind one.
+//   v124 (2026-12-25, Sankar) adds, same rules:
+//   Jan 10 anniversary: candle age number (year-2026, dynamic)
+//     outside the play area in the left gutter, tilted, flame
+//     flickering continuously + warm-white lights + sparse
+//     balloons. No sign.
+//   Feb 14: heart cap (Christmas indent) + RED string lights.
+//   Jul 4: American flag cap (same indent) + red/white/blue
+//     lights + one RWB firework per corner, once only.
+//   Oct 31: jack-o'-lantern cap + orange lights + cobwebs
+//     with spiders in the top two corners.
+//   Thanksgiving (4th Thu Nov, computed): round turkey B,
+//     smaller and clear of the letters above + amber/gold/
+//     cream lights + falling autumn leaves.
+//   Mar 17 St Patrick's: green/gold lights + four-leaf
+//     clover cap + pots of gold at the bottom corners.
+//     No background otherwise (Sankar).
+//   Feb 14 also gains paired hearts at the bottom corners,
+//     pulsing/rising (Sankar, bottom-corner round). Easter
+//     bottom tulips were NOT approved; bright-C eggs were.
+//   Easter (computus): BRIGHT variant C (Sankar) — saturated
+//     lights, stronger glow, bunny-ears cap shifted left so
+//     the prefilled letter stays clear, vivid eggs rocking in
+//     grass at the bottom corners. No background.
+//   Diwali (date table, US + India days both): warm-white
+//     lights + diya cap + ground-fountain sparkles at the
+//     BOTTOM two corners only, continuous.
+//   v126: Thanksgiving turkey B moves to the standard cap
+//     indent; USA/Canada/India flags share one box (93.6% x
+//     78% of tile width, Sankar's D-height/80%-width pick)
+//     with a gentle waving loop. Canada Jul 1: red/white
+//     lights + large defined maple leaves falling slowly
+//     behind tiles, no bottom ornament. India Aug 15:
+//     tricolour lights + faint Ashoka Chakra glow-pulsing
+//     exactly 3 times then disappearing + saffron/white/
+//     green balloon bunches at the bottom corners.
 //   Every other date: rdInitHoliday() returns immediately —
 //     nothing is injected, no listeners, zero behaviour change.
 // All layers live INSIDE #board with pointer-events:none, so
@@ -5970,8 +6005,8 @@ function rdHolidaySnowHTML() {
     for (var i = 0; i < 70; i++) {
         var glyph = i % 9 === 0;
         var size = glyph ? 9 + r() * 5 : 2 + r() * 3.5;
-        var left = (r() * 100).toFixed(1), dur = (7 + r() * 8).toFixed(1);
-        var delay = (-r() * 15).toFixed(1), sway = (6 + r() * 16).toFixed(0);
+        var left = (r() * 100).toFixed(1), dur = (14 + r() * 12).toFixed(1); // v126 slow snow 14-26s
+        var delay = (-r() * 26).toFixed(1), sway = (6 + r() * 16).toFixed(0);
         var op = (0.35 + r() * 0.55).toFixed(2);
         h += glyph
             ? '<span class="xmas-flake glyph" style="left:' + left + '%;font-size:' + size + 'px;opacity:' + op + ';--sway:' + sway + 'px;animation-duration:' + dur + 's;animation-delay:' + delay + 's">❄</span>'
@@ -6043,6 +6078,487 @@ function rdHolidaySignHTML() {
     return '<div class="nyl-sign" aria-hidden="true">' + words + '</div>';
 }
 
+
+// ---- v124 helpers -------------------------------------------------
+// Generic string lights: same two-swag geometry as Christmas,
+// palette/wire per holiday. cols = [{fill,glow,hi}, ...] cycled.
+function rdHolidayLights2HTML(cols, wire, big) {
+    var swags = [[6, 206], [206, 406]];
+    var wireH = '', bulbs = '', n = 0;
+    for (var si = 0; si < swags.length; si++) {
+        var x0 = swags[si][0], x1 = swags[si][1];
+        var mid = (x0 + x1) / 2, sag = 20;
+        wireH += '<path d="M' + x0 + ',2 Q' + mid + ',' + (2 + sag * 2) + ' ' + x1 + ',2" fill="none" stroke="' + wire + '" stroke-width="1.6"/>';
+        for (var i = 1; i <= 7; i++) {
+            var t = i / 8;
+            var x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mid + t * t * x1;
+            var y = (1 - t) * (1 - t) * 2 + 2 * (1 - t) * t * (2 + sag * 2) + t * t * 2;
+            var c = cols[n % cols.length];
+            var br = big ? 5.2 : 4.4, bcy = big ? 10 : 9;
+            var glowCss = big
+                ? 'drop-shadow(0 0 11px ' + c.glow + ') drop-shadow(0 0 4px ' + c.glow + ')'
+                : 'drop-shadow(0 0 6px ' + c.glow + ')';
+            bulbs += '<line x1="' + x + '" y1="' + y + '" x2="' + x + '" y2="' + (y + 5) + '" stroke="' + wire + '" stroke-width="' + (big ? 1.5 : 1.4) + '"/>'
+                + '<g class="hol-bulb" style="animation-delay:' + (n * (big ? 0.19 : 0.23)).toFixed(2) + 's;filter:' + glowCss + '">'
+                + '<circle cx="' + x + '" cy="' + (y + bcy) + '" r="' + br + '" fill="' + c.fill + '"/>'
+                + '<circle cx="' + (x - (big ? 1.6 : 1.3)) + '" cy="' + (y + bcy - (big ? 1.8 : 1.4)) + '" r="' + (big ? 1.7 : 1.4) + '" fill="' + c.hi + '"/></g>';
+            n++;
+        }
+    }
+    return '<div class="hol-layer hol-lights" aria-hidden="true"><svg viewBox="0 0 412 40" preserveAspectRatio="none">' + wireH + bulbs + '</svg></div>';
+}
+
+// One firework per corner, once only — NY mechanics, any palette.
+function rdHolidayFireworks2HTML(palette, glows, seed) {
+    var r = rdHolidayRng(seed);
+    var bursts = [
+        { x: 9, y: 8, d: 0 }, { x: 91, y: 8, d: 0.8 },
+        { x: 9, y: 92, d: 1.6 }, { x: 91, y: 92, d: 2.4 }
+    ];
+    var h = '<div class="nyf-layer hol-fw" aria-hidden="true">';
+    for (var b = 0; b < bursts.length; b++) {
+        var burst = bursts[b];
+        h += '<span class="nyf-flash" style="left:' + burst.x + '%;top:' + burst.y + '%;animation-delay:' + burst.d + 's"></span>';
+        for (var i = 0; i < 22; i++) {
+            var ang = (i / 22) * Math.PI * 2 + r() * 0.25;
+            var dist = 34 + r() * 34;
+            var dx = (Math.cos(ang) * dist).toFixed(0), dy = (Math.sin(ang) * dist).toFixed(0);
+            h += '<span class="nyf-spark" style="left:' + burst.x + '%;top:' + burst.y + '%;background:' + palette[i % palette.length] + ';box-shadow:0 0 8px 1px ' + glows[i % glows.length] + ';--dx:' + dx + 'px;--dy:' + dy + 'px;animation-delay:' + burst.d + 's"></span>';
+        }
+    }
+    return h + '</div>';
+}
+
+// Jul 4 fireworks wait out any modal/popup, like the NY sequence,
+// so the once-only bursts are not spent unseen.
+function rdHolidayFireworksShow() {
+    var fw = document.querySelector(".hol-fw");
+    if (!fw) { return; }
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { return; }
+    if ((typeof anyModalOpen === "function" && anyModalOpen())
+        || document.querySelector(".dynamite-popup")) {
+        setTimeout(rdHolidayFireworksShow, 700);
+        return;
+    }
+    setTimeout(function () { fw.classList.add("show"); }, 600);
+}
+
+function rdHolidayBalloonsHTML() {
+    var r = rdHolidayRng(20270110);
+    var cols = [['#F5B83D', '#FFE9B8'], ['#FFF3D6', '#FFFFFF'], ['#F2A7BB', '#FFD3DE']];
+    var h = '<div class="hol-layer hol-balloons" aria-hidden="true">';
+    for (var i = 0; i < 5; i++) {
+        var c = cols[i % 3], w = 22 + r() * 12, left = 6 + i * 19 + r() * 5;
+        var dur = 26 + r() * 12, delay = -r() * 34, sway = 8 + r() * 10;
+        h += '<span class="hol-balloon" style="left:' + left + '%;--sway:' + sway + 'px;animation-duration:' + dur + 's;animation-delay:' + delay + 's">'
+            + '<svg width="' + w + '" height="' + (w * 1.55) + '" viewBox="0 0 40 62">'
+            + '<ellipse cx="20" cy="19" rx="17" ry="19" fill="' + c[0] + '"/>'
+            + '<ellipse cx="13" cy="12" rx="5" ry="8" transform="rotate(-18 13 12)" fill="' + c[1] + '" opacity=".8"/>'
+            + '<path d="M17 37 L23 37 L20 42 Z" fill="' + c[0] + '"/>'
+            + '<path d="M20 42 q-4 6 0 10 q4 4 0 9" fill="none" stroke="rgba(255,243,214,.6)" stroke-width="1.4"/></svg></span>';
+    }
+    return h + '</div>';
+}
+
+// Candle age number: striped digit(s), wick + continuously
+// flickering flame. Two-digit ages shrink the digit to fit.
+function rdHolidayCandleSVG(age) {
+    var digits = String(age);
+    var scaleX = digits.length > 1 ? 0.95 : 1.6;
+    var fontSize = digits.length > 1 ? 88 : 102;
+    var tx = 60 - 60 * scaleX;
+    return '<svg class="hol-cap hol-candle" data-anchor="gutter" viewBox="0 0 120 120" aria-hidden="true">'
+        + '<defs><pattern id="hol-stripes" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="18" height="18" fill="#FFF3D6"/><rect width="9" height="18" fill="#E02323"/></pattern></defs>'
+        + '<text transform="translate(' + tx + ' 0) scale(' + scaleX + ' 1)" x="60" y="114" text-anchor="middle" font-size="' + fontSize + '" font-weight="900" font-family="Arial, sans-serif" fill="url(#hol-stripes)" stroke="#0B0B0D" stroke-width="8" paint-order="stroke" stroke-linejoin="round">' + digits + '</text>'
+        + '<rect x="57.8" y="28" width="4.4" height="20" rx="2.2" fill="#8A6D3B"/>'
+        + '<g class="hol-flame"><path d="M60 6 C70 17 71 27 60 35 C49 27 50 17 60 6 Z" fill="#FFB03D" stroke="#B95E00" stroke-width="2"/><ellipse cx="60" cy="27" rx="4.5" ry="6.5" fill="#FFF3D6"/></g></svg>';
+}
+
+function rdHolidayHeartSVG() {
+    return '<svg class="hol-cap" data-aspect="0.833" viewBox="0 0 120 100" aria-hidden="true">'
+        + '<defs><linearGradient id="hol-hc-g" x1="0" y1="0" x2="0" y2="1">'
+        + '<stop offset="0" stop-color="#FF7A93"/><stop offset=".55" stop-color="#E0234A"/>'
+        + '<stop offset="1" stop-color="#A8122E"/></linearGradient></defs>'
+        + '<path d="M60 90 C22 62 12 42 16 28 C20 13 38 8 50 17 C56 21 59 26 60 30 C61 26 64 21 70 17 C82 8 100 13 104 28 C108 42 98 62 60 90 Z" fill="url(#hol-hc-g)" stroke="#0B0B0D" stroke-width="6" stroke-linejoin="round"/>'
+        + '<ellipse cx="38" cy="30" rx="10" ry="6" transform="rotate(-28 38 30)" fill="#FFFFFF" opacity=".55"/></svg>';
+}
+
+// Flag caps (v126): USA / Canada / India share ONE box —
+// 93.6% tile width x 78% tile width (data-w .936, aspect
+// .833333, viewBox 120x100), -12deg indent, gentle waving
+// loop (CSS .hol-flag). Inner artwork is drawn on a 150x100
+// field and x-scaled 0.8 into the wave clip (approved
+// flagd80 render). Canada maple leaf is centred EXACTLY in
+// the white field: white field x 37.5..112.5 (centre 75),
+// leaf polygon bbox centre (50,49) mapped to (75,50) via
+// translate(75 50) scale(.46) translate(-50 -49). USA canton
+// 60 wide, star grid centred at x=30; India Chakra at
+// (75,50), the flag centre.
+function rdHolidayFlagSVG(country) {
+    var wave = 'M4 14 C27.2 5 49.6 22 73.6 13 C91.2 7 105.6 9 116 13 L116 82 C96 74 78.4 90 56 81 C36.8 73 19.2 84 4 86 Z';
+    var inner = '', stroke = '#5A0E18', i, r, c;
+    if (country === 'canada') {
+        stroke = '#6E0210';
+        var leaf = '50,2 55,18 63,8 62,24 75,14 72,30 88,24 79,39 95,40 83,52 93,62 76,60 78,76 62,66 60,84 54,74 54,96 46,96 46,74 40,84 38,66 22,76 24,60 7,62 17,52 5,40 21,39 12,24 28,30 25,14 38,24 37,8 45,18';
+        inner = '<rect width="150" height="100" fill="#FFFFFF"/>'
+            + '<rect width="37.5" height="100" fill="#D80621"/>'
+            + '<rect x="112.5" width="37.5" height="100" fill="#D80621"/>'
+            + '<g class="hol-flag-leaf" transform="translate(75 50) scale(0.46) translate(-50 -49)">'
+            + '<polygon points="' + leaf + '" fill="#D80621"/></g>';
+    } else if (country === 'india') {
+        stroke = '#7A4A00';
+        var spokes = '';
+        for (i = 0; i < 12; i++) {
+            var a = i * Math.PI / 6;
+            spokes += '<line x1="75" y1="50" x2="' + (75 + 12 * Math.cos(a)).toFixed(1)
+                + '" y2="' + (50 + 12 * Math.sin(a)).toFixed(1)
+                + '" stroke="#06038D" stroke-width="1.6"/>';
+        }
+        inner = '<rect width="150" height="33.4" fill="#FF9933"/>'
+            + '<rect y="33.3" width="150" height="33.4" fill="#FFFFFF"/>'
+            + '<rect y="66.6" width="150" height="33.4" fill="#138808"/>'
+            + '<g class="hol-flag-chakra"><circle cx="75" cy="50" r="13" fill="none" stroke="#06038D" stroke-width="2.6"/>'
+            + spokes + '<circle cx="75" cy="50" r="2.6" fill="#06038D"/></g>';
+    } else {
+        inner = '<rect width="150" height="100" fill="#FFFFFF"/>';
+        for (i = 0; i < 13; i += 2) {
+            inner += '<rect y="' + (i * 100 / 13).toFixed(1) + '" width="150" height="'
+                + (100 / 13).toFixed(1) + '" fill="#B22234"/>';
+        }
+        inner += '<rect class="hol-flag-canton" width="60" height="' + (7 * 100 / 13).toFixed(1) + '" fill="#3C3B6E"/>';
+        for (r = 0; r < 5; r++) for (c = 0; c < 6; c++) {
+            inner += '<circle cx="' + (6 + c * 9.6) + '" cy="' + (6 + r * 10) + '" r="2.4" fill="#FFFFFF"/>';
+        }
+    }
+    var id = 'hol-flag-clip-' + country;
+    return '<svg class="hol-cap hol-flag hol-flag-' + country + '" data-aspect="0.833333" data-w="0.936" viewBox="0 0 120 100" aria-hidden="true">'
+        + '<defs><clipPath id="' + id + '"><path d="' + wave + '"/></clipPath></defs>'
+        + '<g clip-path="url(#' + id + ')"><g transform="scale(0.8,1)">' + inner + '</g>'
+        + '<path d="M4 14 C27.2 5 49.6 22 73.6 13 C91.2 7 105.6 9 116 13 L116 30 C94.4 21 76.8 36 54.4 28 C35.2 21 19.2 31 4 32 Z" fill="#000" opacity=".07"/>'
+        + '<path d="M4 68 C24 61 41.6 72 60.8 65 C80 58 97.6 66 116 63 L116 82 C96 74 78.4 90 56 81 C36.8 73 19.2 84 4 86 Z" fill="#000" opacity=".09"/></g>'
+        + '<path d="' + wave + '" fill="none" stroke="' + stroke + '" stroke-width="3.5" stroke-linejoin="round"/></svg>';
+}
+
+// Canada Jul 1: large, clearly maple-shaped leaves (defined
+// points + stem + veins) falling SLOWLY behind the tiles
+// with a gentle sway (Sankar: bigger/clearer/slower than
+// the first render). No bottom ornament.
+function rdHolidayMapleLeavesHTML() {
+    var cols = ['#D80621', '#E83A4A', '#B3041B', '#F0566B'];
+    var xs = [3, 12, 21, 30, 39, 48, 57, 66, 75, 84, 92, 16, 52, 80];
+    var leaf = '50,2 55,18 63,8 62,24 75,14 72,30 88,24 79,39 95,40 83,52 93,62 76,60 78,76 62,66 60,84 54,74 54,96 46,96 46,74 40,84 38,66 22,76 24,60 7,62 17,52 5,40 21,39 12,24 28,30 25,14 38,24 37,8 45,18';
+    var s = '';
+    for (var i = 0; i < xs.length; i++) {
+        var size = 36 + (i % 4) * 6;              // 36-54px, clearly readable
+        var dur = (24 + (i % 5) * 3).toFixed(1); // 24-36s very slow fall (v126)
+        var delay = (-(i * 2.7) % 30).toFixed(2);
+        var op = (0.5 + (i % 3) * 0.15).toFixed(2);
+        s += '<svg class="hol-maple-leaf" style="left:' + xs[i] + '%;width:' + size + 'px;height:' + size
+            + 'px;opacity:' + op + ';animation-duration:' + dur + 's;animation-delay:' + delay
+            + 's" viewBox="0 0 100 100" aria-hidden="true">'
+            + '<polygon points="' + leaf + '" fill="' + cols[i % 4]
+            + '" stroke="#7A0212" stroke-width="3" stroke-linejoin="round"/>'
+            + '<path d="M50 18 L50 88 M50 46 L32 34 M50 46 L68 34" stroke="#FFC2C9" stroke-width="4" stroke-linecap="round" fill="none" opacity=".8"/></svg>';
+    }
+    return '<div class="hol-layer hol-maple-layer" aria-hidden="true">' + s + '</div>';
+}
+
+// India Aug 15: faint Ashoka Chakra centre background —
+// glow-pulses exactly 3 times, then disappears completely
+// (CSS animation 2s x3; JS adds .hol-chakra-done on
+// animationend, with a timeout fallback).
+function rdHolidayChakraHTML() {
+    var s = '';
+    for (var i = 0; i < 24; i++) {
+        var a = i * Math.PI / 12;
+        s += '<line x1="100" y1="100" x2="' + (100 + Math.cos(a) * 88).toFixed(1)
+            + '" y2="' + (100 + Math.sin(a) * 88).toFixed(1)
+            + '" stroke="#7FB2FF" stroke-width="5" stroke-linecap="round"/>'
+            + '<circle cx="' + (100 + Math.cos(a + Math.PI / 24) * 93).toFixed(1)
+            + '" cy="' + (100 + Math.sin(a + Math.PI / 24) * 93).toFixed(1)
+            + '" r="4.5" fill="#7FB2FF"/>';
+    }
+    return '<div class="hol-layer hol-chakra-layer" aria-hidden="true"><div class="hol-chakra-wrap">'
+        + '<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="95" fill="none" stroke="#7FB2FF" stroke-width="7"/>'
+        + s + '<circle cx="100" cy="100" r="15" fill="#7FB2FF"/></svg></div></div>';
+}
+
+// India bottom corners: saffron/white/green balloon bunches.
+function rdHolidayBottomBalloonsHTML() {
+    function balloon(cx, cy, fill, stroke, delay) {
+        return '<g class="hol-in-bal" style="animation-delay:' + delay + 's">'
+            + '<path d="M' + cx + ' ' + (cy + 24) + ' C ' + (cx - 4) + ' ' + (cy + 38) + ', 46 78, 45 104" fill="none" stroke="#FFF3D6" stroke-width="1.7"/>'
+            + '<ellipse cx="' + cx + '" cy="' + cy + '" rx="17" ry="21" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.6"/>'
+            + '<ellipse cx="' + (cx - 6) + '" cy="' + (cy - 8) + '" rx="5" ry="8" fill="#FFFFFF" opacity=".55" transform="rotate(-18 ' + (cx - 6) + ' ' + (cy - 8) + ')"/>'
+            + '<path d="M' + (cx - 4) + ' ' + (cy + 20) + ' L' + (cx + 4) + ' ' + (cy + 20) + ' L' + cx + ' ' + (cy + 27) + ' Z" fill="' + stroke + '"/></g>';
+    }
+    var bunch = '<svg viewBox="0 0 90 118"><g class="hol-in-bunch">'
+        + balloon(24, 34, '#FF9933', '#9A4A00', 0)
+        + balloon(66, 30, '#138808', '#075A04', -0.7)
+        + balloon(45, 18, '#FFFFFF', '#8A8A92', -1.4)
+        + '<circle cx="45" cy="106" r="4.5" fill="#FFD200" stroke="#8A6400" stroke-width="2"/>'
+        + '<path d="M45 110 l-5 7 M45 110 l5 7" stroke="#FFD200" stroke-width="2.4" stroke-linecap="round"/>'
+        + '</g></svg>';
+    return rdHolidayBottomHTML('hol-bc-balloons', bunch);
+}
+
+function rdHolidayPumpkinSVG() {
+    return '<svg class="hol-cap" data-aspect="0.833" viewBox="0 0 120 100" aria-hidden="true">'
+        + '<defs><radialGradient id="hol-pk-g" cx=".42" cy=".38" r=".85">'
+        + '<stop offset="0" stop-color="#FFB347"/><stop offset=".6" stop-color="#F97316"/>'
+        + '<stop offset="1" stop-color="#C2410C"/></radialGradient></defs>'
+        + '<path d="M57 18 C56 9 61 4 69 3 C68 10 65 15 64 20 Z" fill="#3F6212" stroke="#0B0B0D" stroke-width="4" stroke-linejoin="round"/>'
+        + '<ellipse cx="60" cy="58" rx="48" ry="38" fill="url(#hol-pk-g)" stroke="#0B0B0D" stroke-width="6"/>'
+        + '<path d="M38 26 C28 44 28 72 38 90 M82 26 C92 44 92 72 82 90" fill="none" stroke="#9A3412" stroke-width="3" opacity=".55"/>'
+        + '<g fill="#FFE066" stroke="#0B0B0D" stroke-width="3.5" stroke-linejoin="round">'
+        + '<path d="M34 48 L47 48 L40 36 Z"/><path d="M73 48 L86 48 L80 36 Z"/>'
+        + '<path d="M55 58 L65 58 L60 50 Z"/>'
+        + '<path d="M32 66 L42 74 L50 66 L58 76 L66 66 L74 74 L88 64 L82 82 C68 90 48 90 38 80 Z"/></g></svg>';
+}
+
+// Cobwebs + spiders, top two corners, behind the tiles.
+function rdHolidayWebsHTML() {
+    function web(cx, dir) {
+        var g = '', R = 118, angs = [0, 22, 45, 68, 90], i, a, x, y;
+        for (i = 0; i < angs.length; i++) {
+            a = angs[i];
+            x = cx + dir * R * Math.cos(a * Math.PI / 180); y = R * Math.sin(a * Math.PI / 180);
+            g += '<line x1="' + cx + '" y1="0" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>';
+        }
+        var radii = [30, 55, 82, 108];
+        for (var ri = 0; ri < radii.length; ri++) {
+            var r = radii[ri], d = '';
+            for (i = 0; i < angs.length; i++) {
+                a = angs[i];
+                x = cx + dir * r * Math.cos(a * Math.PI / 180); y = r * Math.sin(a * Math.PI / 180);
+                if (i) {
+                    var qx = cx + dir * (r - 9) * Math.cos((a - 11) * Math.PI / 180);
+                    var qy = (r - 9) * Math.sin((a - 11) * Math.PI / 180);
+                    d += ' Q' + qx.toFixed(1) + ',' + qy.toFixed(1) + ' ' + x.toFixed(1) + ',' + y.toFixed(1);
+                } else d += 'M' + x.toFixed(1) + ',' + y.toFixed(1);
+            }
+            g += '<path d="' + d + '" fill="none"/>';
+        }
+        return '<g stroke="#D8D8E0" stroke-width="1.3" opacity=".5" fill="none">' + g + '</g>';
+    }
+    function spider(x, len, cls) {
+        var legs = '', sd, i;
+        for (sd = -1; sd <= 1; sd += 2) for (i = 0; i < 4; i++) {
+            var y = len + 4 + i * 3.2;
+            legs += '<path d="M' + x + ',' + y + ' q' + (sd * 9) + ',' + (-4 + i * 2) + ' ' + (sd * 13) + ',' + (3 + i * 3) + '" fill="none" stroke="#26262E" stroke-width="2.2" stroke-linecap="round"/>';
+        }
+        return '<g class="hol-spider ' + cls + '" style="transform-origin:' + x + 'px 0px">'
+            + '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + len + '" stroke="#D8D8E0" stroke-width="1.2" opacity=".7"/>'
+            + legs
+            + '<ellipse cx="' + x + '" cy="' + (len + 12) + '" rx="7.5" ry="9" fill="#1A1A1E" stroke="#4A4A55" stroke-width="1.5"/>'
+            + '<circle cx="' + x + '" cy="' + (len + 3) + '" r="4.6" fill="#1A1A1E" stroke="#4A4A55" stroke-width="1.5"/>'
+            + '<circle cx="' + (x - 1.8) + '" cy="' + (len + 2) + '" r="1.1" fill="#FF8C1A"/><circle cx="' + (x + 1.8) + '" cy="' + (len + 2) + '" r="1.1" fill="#FF8C1A"/></g>';
+    }
+    return '<div class="hol-layer hol-webs" aria-hidden="true"><svg viewBox="0 0 412 150" preserveAspectRatio="none">'
+        + web(2, 1) + web(410, -1) + spider(34, 66, '') + spider(378, 52, 'r') + '</svg></div>';
+}
+
+function rdHolidayLeavesHTML() {
+    var cols = ['#D97706', '#B45309', '#DC2626', '#F59E0B', '#92400E', '#EA580C'];
+    var s = '';
+    for (var i = 0; i < 26; i++) {
+        var left = (i * 37.7 + 11) % 96;
+        var size = 10 + ((i * 7) % 9);
+        var dur = 18 + ((i * 13) % 12); // v126 slow TG leaves 18-29s
+        var delay = -((i * 4.1) % 26);
+        var sway = (i % 2 ? 1 : -1) * (10 + (i % 5) * 5);
+        var o = 0.45 + ((i * 11) % 45) / 100;
+        s += '<svg class="hol-leaf" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" style="left:' + left + '%;--sway:' + sway + 'px;--o:' + o + ';animation-duration:' + dur + 's;animation-delay:' + delay + 's">'
+            + '<path d="M12 1 C19 6 21 13 12 22 C3 13 5 6 12 1 Z" fill="' + cols[i % cols.length] + '"/>'
+            + '<path d="M12 3 L12 21" stroke="rgba(0,0,0,.35)" stroke-width="1.4"/></svg>';
+    }
+    return '<div class="hol-layer hol-leaves" aria-hidden="true">' + s + '</div>';
+}
+
+// Round turkey B (v126): standard cap indent on the first
+// playable tile, -12deg like the Christmas cap (Sankar
+// option B — top-left, orientation fixed).
+function rdHolidayTurkeySVG() {
+    var angles = [-42, -26, -10, 6, 22, 38];
+    var cols = ['#B45309', '#DC2626', '#F59E0B', '#92400E', '#F59E0B', '#DC2626'];
+    var feathers = '';
+    for (var i = 0; i < angles.length; i++) {
+        feathers += '<ellipse cx="60" cy="44" rx="10" ry="30" fill="' + cols[i] + '" stroke="#0B0B0D" stroke-width="3.5" transform="rotate(' + angles[i] + ' 60 72)"/>';
+    }
+    return '<svg class="hol-cap" data-aspect="0.80" viewBox="0 0 120 96" aria-hidden="true">'
+        + feathers
+        + '<circle cx="60" cy="64" r="29" fill="#8A5A2B" stroke="#0B0B0D" stroke-width="5"/>'
+        + '<ellipse cx="60" cy="72" rx="17" ry="14" fill="#A9713A"/>'
+        + '<circle cx="60" cy="42" r="14" fill="#A9713A" stroke="#0B0B0D" stroke-width="4"/>'
+        + '<circle cx="55" cy="39" r="2.4" fill="#0B0B0D"/><circle cx="65" cy="39" r="2.4" fill="#0B0B0D"/>'
+        + '<path d="M53 45 L67 45 L60 53 Z" fill="#F59E0B" stroke="#0B0B0D" stroke-width="3" stroke-linejoin="round"/>'
+        + '<path d="M63 52 q7 3 4 11 q-6 2 -7 -5 Z" fill="#DC2626" stroke="#0B0B0D" stroke-width="3"/></svg>';
+}
+
+
+// ---- v125 helpers -------------------------------------------------
+// Four-leaf clover cap (Sankar: 4 leaves, not a 3-leaf shamrock).
+function rdHolidayCloverSVG() {
+    return '<svg class="hol-cap" data-aspect="0.95" viewBox="0 0 120 114" aria-hidden="true">'
+        + '<g fill="#1FA84F" stroke="#063B1B" stroke-width="5">'
+        + '<circle cx="40" cy="34" r="23"/><circle cx="80" cy="34" r="23"/>'
+        + '<circle cx="40" cy="72" r="23"/><circle cx="80" cy="72" r="23"/></g>'
+        + '<path d="M60 78 C58 94 48 104 32 110" fill="none" stroke="#1FA84F" stroke-width="9" stroke-linecap="round"/>'
+        + '<circle cx="32" cy="26" r="7" fill="#7DE8A3" opacity=".85"/>'
+        + '<circle cx="72" cy="26" r="6" fill="#7DE8A3" opacity=".6"/></svg>';
+}
+
+// Bunny-ears cap, bright variant C: shifted further left/up
+// (data-dx .52 / data-dy .92) so the prefilled letter is clear.
+function rdHolidayBunnySVG() {
+    return '<svg class="hol-cap" data-aspect="0.98" data-dx="0.52" data-dy="0.92" viewBox="0 0 120 117.6" aria-hidden="true">'
+        + '<g stroke="#2B1035" stroke-width="5.5">'
+        + '<ellipse cx="38" cy="42" rx="16" ry="40" transform="rotate(-13 38 42)" fill="#FFFFFF"/>'
+        + '<ellipse cx="82" cy="42" rx="16" ry="40" transform="rotate(13 82 42)" fill="#FFFFFF"/></g>'
+        + '<ellipse cx="38" cy="44" rx="8" ry="29" transform="rotate(-13 38 44)" fill="#FF2E88"/>'
+        + '<ellipse cx="82" cy="44" rx="8" ry="29" transform="rotate(13 82 44)" fill="#FF2E88"/>'
+        + '<path d="M18 92 C28 74 92 74 102 92 C96 106 24 106 18 92Z" fill="#FFD400" stroke="#2B1035" stroke-width="5.5"/>'
+        + '<circle cx="38" cy="91" r="5" fill="#00D5D8"/><circle cx="60" cy="95" r="5" fill="#FF2E88"/>'
+        + '<circle cx="82" cy="91" r="5" fill="#9B5DE5"/></svg>';
+}
+
+// Diya cap: slightly smaller and shifted further left than the
+// standard indent so the flame sits between the prefilled
+// letters (approved render placement: 108% tile, -0.48w/-0.74h).
+function rdHolidayDiyaSVG() {
+    return '<svg class="hol-cap" data-aspect="0.85" data-w="1.08" data-dx="0.48" data-dy="0.74" viewBox="0 0 120 102" aria-hidden="true">'
+        + '<ellipse cx="60" cy="82" rx="48" ry="17" fill="#8A3B12" stroke="#3A1A05" stroke-width="6"/>'
+        + '<path d="M14 78 Q60 104 106 78 L98 94 Q60 112 22 94Z" fill="#C65A1E" stroke="#3A1A05" stroke-width="5"/>'
+        + '<ellipse cx="60" cy="76" rx="42" ry="12" fill="#E07B2A"/>'
+        + '<g class="hol-diya-flame"><path d="M60 8 C76 30 74 52 60 66 C46 52 44 30 60 8Z" fill="#FFB020" style="filter:drop-shadow(0 0 10px #FF9500)"/>'
+        + '<path d="M60 30 C69 42 68 54 60 62 C52 54 51 42 60 30Z" fill="#FFF3C4"/></g>'
+        + '<circle cx="60" cy="70" r="4" fill="#3A1A05"/></svg>';
+}
+
+// Diwali ground fountains (anar flowerpots): BOTTOM two board
+// corners only (Sankar removed the top pair). Sparks spray up
+// in a cone and droop, continuous and gentle, behind tiles.
+function rdHolidayFountainsHTML() {
+    function fountain(pos) {
+        var sparks = '', N = 20;
+        for (var i = 0; i < N; i++) {
+            var spread = (i / (N - 1) - .5) * 2;
+            var dx = Math.round(spread * 34);
+            var dy = -Math.round(62 + (1 - Math.abs(spread)) * 52 + ((i * 13) % 13));
+            var delay = ((i * .61) % 3).toFixed(2), dur = (2.6 + ((i * 7) % 5) * .25).toFixed(2); // v126 gentle fountains
+            var col = ['#FFD98A', '#FFF3C4', '#FFC46B', '#FFFDF4'][i % 4];
+            sparks += '<span class="hol-f-spark" style="--dx:' + dx + 'px;--dy:' + dy + 'px;background:' + col
+                + ';animation-delay:' + delay + 's;animation-duration:' + dur + 's"></span>';
+        }
+        var pot = '<svg viewBox="0 0 26 22"><path d="M4 4 L22 4 L18.5 20 L7.5 20Z" fill="#B91C1C" stroke="#450A0A" stroke-width="1.6" stroke-linejoin="round"/>'
+            + '<path d="M5.6 9 L20.4 9 M6.8 14.5 L19.2 14.5" stroke="#F5B83D" stroke-width="2.2"/>'
+            + '<ellipse cx="13" cy="4" rx="9" ry="2.6" fill="#7F1D1D" stroke="#450A0A" stroke-width="1.4"/>'
+            + '<ellipse cx="13" cy="3.6" rx="5.5" ry="1.6" fill="#FFD98A"/></svg>';
+        return '<div class="hol-fountain" style="' + pos + '"><span class="hol-f-glow"></span>' + sparks + pot + '</div>';
+    }
+    return '<div class="hol-layer hol-fountains" aria-hidden="true">'
+        + fountain('left:7px;bottom:7px') + fountain('right:7px;bottom:7px') + '</div>';
+}
+
+// Easter Sunday by the Anonymous Gregorian computus.
+function rdHolidayEaster(year) {
+    var a = year % 19, b = Math.floor(year / 100), c = year % 100;
+    var d = Math.floor(b / 4), e = b % 4;
+    var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    var h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4;
+    var l = (32 + 2 * e + 2 * i - h - k) % 7;
+    var m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var month = Math.floor((h + l - 7 * m + 114) / 31);
+    var day = ((h + l - 7 * m + 114) % 31) + 1;
+    return { month: month, day: day };
+}
+
+// Diwali (Lakshmi Puja) dates, BOTH the US and India days —
+// Sankar chose to show the dressing on both when they differ.
+// 25-year table 2026-2050 (v126). US = US Eastern (Cary/Raleigh
+// NC), India = New Delhi. 2026-2034 verified directly on Drik
+// Panchang (Cary NC + New Delhi pages); timeanddate India list
+// matches 2026-2031. 2035-2050 cross-checked across independent
+// panchangs (Kundli Milan Jyotish, PanchangGuru, Shiv Panchang,
+// mpanchang, DiwaliCountdown) + Amavasya/Pradosh timings, with
+// direct US-city confirmations for most split years. Edge
+// years: 2034/2044 some US western cities observe a day
+// earlier (table uses Eastern); 2046/2050 India majority /
+// second-evening-rule dates used. Extend before 2050 runs out.
+var rdHolidayDiwali = {
+    2026: [[11, 8]],
+    2027: [[10, 28], [10, 29]],
+    2028: [[10, 17]],
+    2029: [[11, 5]],
+    2030: [[10, 25], [10, 26]],
+    2031: [[11, 13], [11, 14]],
+    2032: [[11, 2]],
+    2033: [[10, 22]],
+    2034: [[11, 10]],
+    2035: [[10, 30]],
+    2036: [[10, 18]],
+    2037: [[11, 6], [11, 7]],
+    2038: [[10, 27]],
+    2039: [[11, 15]],
+    2040: [[11, 3], [11, 4]],
+    2041: [[10, 24]],
+    2042: [[11, 11], [11, 12]],
+    2043: [[10, 31], [11, 1]],
+    2044: [[10, 20]],
+    2045: [[11, 7], [11, 8]],
+    2046: [[10, 28], [10, 29]],
+    2047: [[10, 18]],
+    2048: [[11, 5]],
+    2049: [[10, 25], [10, 26]],
+    2050: [[11, 13], [11, 14]]
+};
+
+
+// Bottom-corner ornaments (Sankar approved Valentine paired
+// hearts + St Patrick pots of gold; Easter tulips not approved).
+function rdHolidayBottomHTML(cls, art) {
+    return '<div class="hol-layer hol-bc-layer" aria-hidden="true">'
+        + '<div class="hol-bc hol-bc-l ' + cls + '">' + art + '</div>'
+        + '<div class="hol-bc hol-bc-r ' + cls + '">' + art + '</div></div>';
+}
+function rdHolidayBottomHeartsHTML() {
+    function heart(x, y, s, fill) {
+        return '<path transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M0 26 C-26 6 -32 -6 -26 -16 C-20 -25 -6 -24 0 -13 C6 -24 20 -25 26 -16 C32 -6 26 6 0 26Z" fill="' + fill + '" stroke="#0B0B0D" stroke-width="4" stroke-linejoin="round"/>';
+    }
+    return rdHolidayBottomHTML('hol-bc-hearts',
+        '<svg viewBox="0 0 100 84">' + heart(36, 48, 1.05, '#E0234A') + heart(68, 40, .78, '#FF7A93')
+        + '<ellipse cx="25" cy="34" rx="7" ry="4" transform="rotate(-28 25 34)" fill="#fff" opacity=".55"/></svg>');
+}
+function rdHolidayBottomPotsHTML() {
+    function spark(x, y, s, d) {
+        return '<path class="hol-bc-spark" style="animation-delay:' + d + 's" transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M0 -9 L2.2 -2.2 L9 0 L2.2 2.2 L0 9 L-2.2 2.2 L-9 0 L-2.2 -2.2Z" fill="#FFE28A"/>';
+    }
+    return rdHolidayBottomHTML('hol-bc-pot',
+        '<svg viewBox="0 0 100 88">' + spark(18, 16, 1, 0) + spark(82, 12, .8, .5) + spark(52, 6, .65, 1)
+        + '<circle cx="34" cy="34" r="10" fill="#F5B83D" stroke="#8A5A00" stroke-width="2.5"/>'
+        + '<circle cx="52" cy="29" r="11" fill="#FFD166" stroke="#8A5A00" stroke-width="2.5"/>'
+        + '<circle cx="69" cy="34" r="10" fill="#F5B83D" stroke="#8A5A00" stroke-width="2.5"/>'
+        + '<text x="52" y="34" text-anchor="middle" font-size="13" font-weight="bold" fill="#8A5A00">$</text>'
+        + '<path d="M20 40 L80 40 C80 66 70 80 50 80 C30 80 20 66 20 40Z" fill="#23232A" stroke="#0B0B0D" stroke-width="4"/>'
+        + '<rect x="15" y="34" width="70" height="11" rx="5" fill="#34343F" stroke="#0B0B0D" stroke-width="3.5"/>'
+        + '<ellipse cx="36" cy="58" rx="7" ry="12" transform="rotate(14 36 58)" fill="#fff" opacity=".18"/></svg>');
+}
+
+
+function rdHolidayBottomEggsHTML() {
+    function miniEgg(x, y, s, base, band, dot) {
+        return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">'
+            + '<path d="M0 -34 C16 -34 25 -14 25 2 C25 18 14 26 0 26 C-14 26 -25 18 -25 2 C-25 -14 -16 -34 0 -34Z" fill="' + base + '" stroke="#2B1035" stroke-width="4"/>'
+            + '<path d="M-24 -6 l8-7 8 7 8-7 8 7 8-7 8 7" fill="none" stroke="' + band + '" stroke-width="5"/>'
+            + '<circle cx="-9" cy="12" r="4.5" fill="' + dot + '"/><circle cx="9" cy="15" r="4.5" fill="' + dot + '"/></g>';
+    }
+    return rdHolidayBottomHTML('hol-bc-eggs',
+        '<svg viewBox="0 0 100 96">' + miniEgg(30, 58, 1, '#00D5D8', '#FFD400', '#FF2E88')
+        + miniEgg(70, 64, .82, '#FF2E88', '#FFFFFF', '#FFD400')
+        + '<path d="M4 94 C10 80 15 80 17 94 M24 94 C28 78 35 78 37 94 M48 94 C52 80 58 80 60 94 M72 94 C76 79 82 79 84 94 M88 94 C91 83 96 83 97 94" fill="none" stroke="#1FC95E" stroke-width="5" stroke-linecap="round"/></svg>');
+}
+
 // Cap follows the first playable tile through fit/resize/zoom.
 // Board-content coordinates (scroll offsets included) so while
 // zoomed it scrolls with its tile. Also stretches the snow /
@@ -6052,21 +6568,38 @@ function rdHolidaySignHTML() {
 function rdHolidayPlaceCap() {
     var board = document.getElementById("board");
     if (!board) { return; }
-    var layer = board.querySelector(".xmas-snow, .nyf-layer");
-    if (layer) {
-        layer.style.height = document.body.classList.contains("rd-zoomed")
+    var layers = board.querySelectorAll(".xmas-snow, .nyf-layer, .hol-balloons, .hol-leaves, .hol-fountains, .hol-bc-layer, .hol-maple-layer, .hol-chakra-layer");
+    for (var li = 0; li < layers.length; li++) {
+        layers[li].style.height = document.body.classList.contains("rd-zoomed")
             ? board.scrollHeight + "px" : "";
     }
-    var cap = board.querySelector(".xmas-cap");
+    var cap = board.querySelector(".xmas-cap, .hol-cap");
     var tile = document.getElementById("2-0");
     if (!cap || !tile) { return; }
     var b = board.getBoundingClientRect(), t = tile.getBoundingClientRect();
     if (!(t.width > 0)) { return; }
-    var w = t.width * 1.17, h = w * 92 / 120;
+    var anchor = cap.getAttribute("data-anchor");
+    if (anchor === "gutter") {
+        // Jan 10 candle: outside the play area, centred in the
+        // left gutter clear of every tile; shrinks to fit a
+        // narrow gutter rather than overlapping tiles.
+        var gutter = t.left - b.left + board.scrollLeft;
+        var cw = Math.min(t.width * 1.35, (gutter - 6) / 1.16);
+        if (!(cw > 0)) { cw = t.width; }
+        cap.style.width = cw + "px";
+        cap.style.height = cw + "px";
+        cap.style.left = ((gutter - cw) / 2) + "px";
+        cap.style.top = (t.top - b.top + board.scrollTop + t.height / 2 - cw / 2) + "px";
+        return;
+    }
+    var aspect = parseFloat(cap.getAttribute("data-aspect") || "0.767");
+    var w = t.width * parseFloat(cap.getAttribute("data-w") || "1.17"), h = w * aspect;
     cap.style.width = w + "px";
     cap.style.height = h + "px";
-    cap.style.left = (t.left - b.left + board.scrollLeft - w * 0.32) + "px";
-    cap.style.top = (t.top - b.top + board.scrollTop - h * 0.80) + "px";
+    cap.style.left = (t.left - b.left + board.scrollLeft
+        - w * parseFloat(cap.getAttribute("data-dx") || "0.32")) + "px";
+    cap.style.top = (t.top - b.top + board.scrollTop
+        - h * parseFloat(cap.getAttribute("data-dy") || "0.80")) + "px";
 }
 
 function rdHolidayNewYearSequence() {
@@ -6100,10 +6633,29 @@ function rdHolidayNewYearSequence() {
 function rdInitHoliday() {
     if (rdHolidayDone) { return; }
     var now = new Date();
-    var month = now.getMonth() + 1, date = now.getDate();
+    var month = now.getMonth() + 1, date = now.getDate(), year = now.getFullYear();
     var isChristmas = month === 12 && date === 25;
     var isNewYear = month === 1 && date === 1;
-    if (!isChristmas && !isNewYear) { return; }
+    var isAnniversary = month === 1 && date === 10;
+    var isValentine = month === 2 && date === 14;
+    var isCanada = month === 7 && date === 1;
+    var isJuly4 = month === 7 && date === 4;
+    var isIndia = month === 8 && date === 15;
+    var isHalloween = month === 10 && date === 31;
+    // Thanksgiving: 4th Thursday of November, computed.
+    var nov1Dow = new Date(year, 10, 1).getDay();
+    var thanksgivingDate = 1 + ((4 - nov1Dow + 7) % 7) + 21;
+    var isThanksgiving = month === 11 && date === thanksgivingDate;
+    var isStPatrick = month === 3 && date === 17;
+    var easter = rdHolidayEaster(year);
+    var isEaster = month === easter.month && date === easter.day;
+    var diwaliDays = rdHolidayDiwali[year] || [];
+    var isDiwali = diwaliDays.some(function (md) {
+        return month === md[0] && date === md[1];
+    });
+    if (!isChristmas && !isNewYear && !isAnniversary && !isValentine
+        && !isCanada && !isJuly4 && !isIndia && !isHalloween && !isThanksgiving
+        && !isStPatrick && !isEaster && !isDiwali) { return; }
     var board = document.getElementById("board");
     if (!board || !document.getElementById("2-0")) { return; }
     rdHolidayDone = true;
@@ -6113,10 +6665,100 @@ function rdInitHoliday() {
         board.insertAdjacentHTML("afterbegin", rdHolidayLightsHTML());
         board.insertAdjacentHTML("beforeend", rdHolidayCapSVG());
         rdHolidayPlaceCap();
-    } else {
+    } else if (isNewYear) {
         board.insertAdjacentHTML("afterbegin", rdHolidayFireworksHTML());
         board.insertAdjacentHTML("beforeend", rdHolidaySignHTML());
         rdHolidayNewYearSequence();
+    } else if (isAnniversary) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayBalloonsHTML());
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML(
+            [{ fill: '#FFE9B8', glow: '#FFD98A', hi: '#FFFDF4' }], '#2E7D4F'));
+        board.insertAdjacentHTML("beforeend", rdHolidayCandleSVG(year - 2026));
+        rdHolidayPlaceCap();
+    } else if (isValentine) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML(
+            [{ fill: '#FF3B47', glow: '#FF2D55', hi: '#FFE3E8' }], '#6E1423'));
+        board.insertAdjacentHTML("beforeend", rdHolidayHeartSVG());
+        board.insertAdjacentHTML("beforeend", rdHolidayBottomHeartsHTML());
+        rdHolidayPlaceCap();
+    } else if (isCanada) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayMapleLeavesHTML());
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML([
+            { fill: '#E11D2E', glow: '#E11D2E', hi: '#FFFDF4' },
+            { fill: '#FFFFFF', glow: '#FFF3D6', hi: '#FFFFFF' }], '#4A2020'));
+        board.insertAdjacentHTML("beforeend", rdHolidayFlagSVG('canada'));
+        rdHolidayPlaceCap();
+    } else if (isJuly4) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayFireworks2HTML(
+            ['#FF3B47', '#FFFFFF', '#3B82F6'],
+            ['rgba(255,59,71,.9)', 'rgba(255,255,255,.9)', 'rgba(59,130,246,.9)'],
+            20260704));
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML([
+            { fill: '#FF3B47', glow: '#FF2D55', hi: '#FFE3E8' },
+            { fill: '#FFFFFF', glow: '#FFF3D6', hi: '#FFFFFF' },
+            { fill: '#3B82F6', glow: '#2E7CF6', hi: '#DCEBFF' }], '#3A3A44'));
+        board.insertAdjacentHTML("beforeend", rdHolidayFlagSVG('usa'));
+        rdHolidayPlaceCap();
+        rdHolidayFireworksShow();
+    } else if (isIndia) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayChakraHTML());
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML([
+            { fill: '#FF9933', glow: '#FF9933', hi: '#FFFDF4' },
+            { fill: '#FFFFFF', glow: '#FFF3D6', hi: '#FFFFFF' },
+            { fill: '#2FA84F', glow: '#2FA84F', hi: '#FFFDF4' }], '#3A2E1A'));
+        board.insertAdjacentHTML("beforeend", rdHolidayFlagSVG('india'));
+        board.insertAdjacentHTML("beforeend", rdHolidayBottomBalloonsHTML());
+        rdHolidayPlaceCap();
+        var chakraWrap = board.querySelector(".hol-chakra-wrap");
+        if (chakraWrap) {
+            var chakraDone = function () { chakraWrap.classList.add("hol-chakra-done"); };
+            chakraWrap.addEventListener("animationend", function (e) {
+                if (e.animationName === "hol-chakra-pulse") { chakraDone(); }
+            });
+            setTimeout(chakraDone, 8100); // fallback: gone after 3 slow pulses
+        }
+    } else if (isHalloween) {
+        // 2043: Diwali (US day) falls on Halloween — combine:
+        // pumpkin/webs/orange lights + Diwali ground fountains.
+        if (isDiwali) { board.insertAdjacentHTML("afterbegin", rdHolidayFountainsHTML()); }
+        board.insertAdjacentHTML("afterbegin", rdHolidayWebsHTML());
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML(
+            [{ fill: '#FF8C1A', glow: '#FF8C1A', hi: '#FFE9C9' }], '#4A2A10'));
+        board.insertAdjacentHTML("beforeend", rdHolidayPumpkinSVG());
+        rdHolidayPlaceCap();
+    } else if (isThanksgiving) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayLeavesHTML());
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML([
+            { fill: '#F59E0B', glow: '#F59E0B', hi: '#FFFDF4' },
+            { fill: '#F5B83D', glow: '#FFD98A', hi: '#FFFDF4' },
+            { fill: '#FFF3D6', glow: '#FFE9B8', hi: '#FFFDF4' }], '#5C3A12'));
+        board.insertAdjacentHTML("beforeend", rdHolidayTurkeySVG());
+        rdHolidayPlaceCap();
+    } else if (isStPatrick) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML([
+            { fill: '#22C55E', glow: '#22C55E', hi: '#FFFDF4' },
+            { fill: '#86EFAC', glow: '#86EFAC', hi: '#FFFDF4' },
+            { fill: '#F5B83D', glow: '#F5B83D', hi: '#FFFDF4' }], '#14532D'));
+        board.insertAdjacentHTML("beforeend", rdHolidayCloverSVG());
+        board.insertAdjacentHTML("beforeend", rdHolidayBottomPotsHTML());
+        rdHolidayPlaceCap();
+    } else if (isEaster) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML([
+            { fill: '#FF2E88', glow: '#FF2E88', hi: '#FFFFFF' },
+            { fill: '#00D5D8', glow: '#00D5D8', hi: '#FFFFFF' },
+            { fill: '#FFD400', glow: '#FFD400', hi: '#FFFFFF' },
+            { fill: '#3DDC68', glow: '#3DDC68', hi: '#FFFFFF' },
+            { fill: '#9B5DE5', glow: '#9B5DE5', hi: '#FFFFFF' },
+            { fill: '#FF7B00', glow: '#FF7B00', hi: '#FFFFFF' }], '#3D2B4F', true));
+        board.insertAdjacentHTML("beforeend", rdHolidayBunnySVG());
+        board.insertAdjacentHTML("beforeend", rdHolidayBottomEggsHTML());
+        rdHolidayPlaceCap();
+    } else if (isDiwali) {
+        board.insertAdjacentHTML("afterbegin", rdHolidayFountainsHTML());
+        board.insertAdjacentHTML("afterbegin", rdHolidayLights2HTML(
+            [{ fill: '#FFE9B8', glow: '#FFD98A', hi: '#FFFDF4' }], '#3A3A42'));
+        board.insertAdjacentHTML("beforeend", rdHolidayDiyaSVG());
+        rdHolidayPlaceCap();
     }
 }
 

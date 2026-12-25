@@ -8685,7 +8685,7 @@ body.rd-holiday #board .connector { position: relative; z-index: 2; }
 }
 .xmas-lights { z-index: 3; overflow: visible; }
 .xmas-lights svg { position: absolute; top: -4px; left: 0; width: 100%; height: 34px; overflow: visible; }
-.xmas-bulb { animation: xmas-twinkle 1.6s ease-in-out infinite alternate; }
+.xmas-bulb { animation: xmas-twinkle 2.8s ease-in-out infinite alternate; }
 @keyframes xmas-twinkle { from { opacity: .55; } to { opacity: 1; } }
 .xmas-cap { position: absolute; pointer-events: none; z-index: 6;
     filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); overflow: visible; }
@@ -8695,12 +8695,12 @@ body.rd-holiday #board .connector { position: relative; z-index: 2; }
     pointer-events: none; z-index: 1; opacity: 0; transition: opacity .6s ease; }
 .nyf-layer.show { opacity: 1; }
 .nyf-spark { position: absolute; width: 4px; height: 4px; border-radius: 50%;
-    animation: nyf-burst 3.2s ease-out 1; animation-fill-mode: both;
+    animation: nyf-burst 4.4s ease-out 1; animation-fill-mode: both;
     will-change: transform, opacity; }
 .nyf-flash { position: absolute; width: 9px; height: 9px; border-radius: 50%;
     transform: translate(-50%,-50%); background: #FFF3D6;
     box-shadow: 0 0 24px 7px rgba(255,217,138,.85);
-    animation: nyf-flash 3.2s ease-out 1; animation-fill-mode: both; }
+    animation: nyf-flash 4.4s ease-out 1; animation-fill-mode: both; }
 .nyf-layer .nyf-spark, .nyf-layer .nyf-flash { animation-play-state: paused; }
 .nyf-layer.show .nyf-spark, .nyf-layer.show .nyf-flash { animation-play-state: running; }
 @keyframes nyf-burst {
@@ -8742,3 +8742,169 @@ body.rd-zoomed .nyl-sign { display: none; }
     .xmas-snow, .nyf-layer { display: none; }
     .xmas-bulb { animation: none; }
 }
+
+/* ============================================================
+   v124 (2026-12-25, Sankar): more holidays, same dressing
+   rules as v123 — Jan 10 anniversary, Feb 14, Jul 4,
+   Oct 31, Thanksgiving (4th Thu Nov). Injected by
+   rdInitHoliday() only on those local dates; rules match
+   nothing otherwise. Caps follow the first playable tile
+   through zoom (rdHolidayPlaceCap); Jan 10 candle sits in
+   the left gutter outside the play area. Reduced motion:
+   no balloons/leaves/fireworks, steady lights/flame/spiders.
+   ============================================================ */
+.hol-layer { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; pointer-events: none; z-index: 1; }
+.hol-lights { z-index: 3; overflow: visible; }
+.hol-lights svg { position: absolute; top: -4px; left: 0; width: 100%; height: 34px; overflow: visible; }
+.hol-bulb { animation: xmas-twinkle 2.8s ease-in-out infinite alternate; }
+.hol-cap { position: absolute; pointer-events: none; z-index: 6; overflow: visible;
+    transform: rotate(-12deg);
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+.hol-candle { transform: rotate(-10deg); transform-origin: 50% 85%; }
+.hol-flame { transform-origin: 60px 26px; animation: hol-flicker .85s ease-in-out infinite alternate; }
+@keyframes hol-flicker { from { transform: scale(1) rotate(-3deg); } to { transform: scale(1.08,1.18) rotate(3deg); } }
+.hol-balloon { position: absolute; bottom: -84px; line-height: 0; opacity: .62;
+    animation: hol-rise linear infinite; will-change: transform; }
+@keyframes hol-rise {
+    0% { transform: translate3d(0,0,0) rotate(-2deg); }
+    50% { transform: translate3d(var(--sway),-340px,0) rotate(2deg); }
+    100% { transform: translate3d(0,-680px,0) rotate(-2deg); }
+}
+.hol-webs { z-index: 1; }
+.hol-webs svg { position: absolute; top: 0; left: 0; width: 100%; height: 150px; overflow: visible; }
+.hol-spider { animation: hol-sway 5.6s ease-in-out infinite alternate; }
+.hol-spider.r { animation-duration: 6.6s; animation-delay: 1.2s; }
+@keyframes hol-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.hol-leaf { position: absolute; top: -6%; pointer-events: none;
+    animation: hol-fall linear infinite; will-change: transform; }
+@keyframes hol-fall {
+    0% { transform: translate3d(0,-6%,0) rotate(0deg); opacity: 0; }
+    8% { opacity: var(--o,.8); }
+    50% { transform: translate3d(var(--sway,14px),52vh,0) rotate(190deg); }
+    92% { opacity: var(--o,.8); }
+    100% { transform: translate3d(calc(var(--sway,14px) * -0.6),108vh,0) rotate(360deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hol-balloons, .hol-leaves, .hol-fw { display: none; }
+    .hol-bulb, .hol-flame, .hol-spider { animation: none; }
+}
+
+/* ============================================================
+   v125 (2026-12-25, Sankar): St Patrick's Mar 17, Easter
+   (computus), Diwali (US+India date table). Same dressing
+   rules as v123/v124. St Patrick/Easter: lights + cap only,
+   NO background. Diwali: warm-white lights + diya cap +
+   ground fountains at the bottom two corners only.
+   Reduced motion: no fountains, steady lights/flame.
+   ============================================================ */
+.hol-diya-flame { transform-box: fill-box; transform-origin: center bottom;
+    animation: hol-diya-f .95s ease-in-out infinite alternate; }
+@keyframes hol-diya-f { from { transform: scaleY(.88) rotate(-3deg); }
+    to { transform: scaleY(1.12) rotate(3deg); } }
+.hol-fountain { position: absolute; width: 26px; height: 22px; z-index: 1; }
+.hol-fountain svg { position: absolute; left: 0; bottom: 0; width: 26px; height: 22px; overflow: visible; }
+.hol-f-spark { position: absolute; left: 50%; bottom: 19px; width: 3px; height: 3px; margin-left: -1.5px;
+    border-radius: 50%; background: #FFF3C4; box-shadow: 0 0 6px 2px rgba(255,185,60,.85);
+    opacity: 0; animation: hol-f-spray 3s ease-out infinite; }
+@keyframes hol-f-spray {
+    0% { transform: translate(0,0) scale(1); opacity: 0; }
+    12% { opacity: 1; }
+    55% { transform: translate(calc(var(--dx) * .72), var(--dy)) scale(.95); opacity: 1; }
+    100% { transform: translate(var(--dx), calc(var(--dy) + 26px)) scale(.55); opacity: 0; } }
+.hol-f-glow { position: absolute; left: 50%; bottom: 14px; width: 30px; height: 16px; margin-left: -15px;
+    border-radius: 50%; background: radial-gradient(ellipse, rgba(255,200,90,.55), rgba(255,160,40,0) 70%);
+    animation: hol-f-glow 2.1s ease-in-out infinite alternate; }
+@keyframes hol-f-glow { from { opacity: .55; transform: scale(.9); }
+    to { opacity: 1; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+    .hol-fountains { display: none; }
+    .hol-diya-flame { animation: none; }
+}
+
+/* v125 bottom corners (Sankar): Valentine paired hearts
+   pulsing/rising, St Patrick pots of gold with coin sparkles.
+   Easter tulips NOT approved. Wrapper layer stretches over
+   zoomed scroll content (rdHolidayPlaceCap). */
+.hol-bc-layer { z-index: 6; overflow: visible; }
+.hol-bc { position: absolute; bottom: 1px; z-index: 6; pointer-events: none;
+    width: 16%; max-width: 64px; min-width: 38px; overflow: visible;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.hol-bc-l { left: 1px; }
+.hol-bc-r { right: 1px; transform: scaleX(-1); }
+.hol-bc svg { width: 100%; height: auto; display: block; overflow: visible; }
+.hol-bc-hearts svg { animation: hol-bc-pulse 3s ease-in-out infinite alternate; transform-origin: 50% 85%; }
+.hol-bc-r.hol-bc-hearts svg { animation-delay: 1.5s; }
+@keyframes hol-bc-pulse { from { transform: translateY(0) scale(1); }
+    to { transform: translateY(-5px) scale(1.07); } }
+.hol-bc-spark { animation: hol-bc-sp 2.8s ease-in-out infinite alternate;
+    transform-origin: center; transform-box: fill-box; }
+@keyframes hol-bc-sp { from { opacity: .15; transform: scale(.6) rotate(0deg); }
+    to { opacity: 1; transform: scale(1.2) rotate(35deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .hol-bc-hearts svg, .hol-bc-spark { animation: none; }
+}
+
+/* v125 Easter bright C: vivid eggs rocking in grass, larger
+   bottom ornament than hearts/pots (approved render sizing). */
+.hol-bc-eggs { bottom: 0; width: 19%; max-width: 78px; min-width: 44px; }
+.hol-bc-eggs svg { animation: hol-bc-rock 3.2s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.hol-bc-r.hol-bc-eggs svg { animation-delay: 1.6s; }
+@keyframes hol-bc-rock { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .hol-bc-eggs svg { animation: none; }
+}
+
+
+/* ============================================================
+   v126 (2026-12-25, Sankar): flag caps USA/Canada/India
+   (one box, gentle waving), Canada Jul 1 maple leaves,
+   India Aug 15 Chakra + balloon bunches. Turkey B uses
+   the standard cap indent (no new CSS needed).
+   Reduced motion: flags steady, no falling leaves, no
+   Chakra, balloons steady.
+   ============================================================ */
+.hol-flag { transform-origin: 8% 50%;
+    animation: hol-flag-wave 4s ease-in-out infinite alternate; }
+@keyframes hol-flag-wave {
+    from { transform: rotate(-13deg) skewY(-2.2deg) scaleX(.985); }
+    50% { transform: rotate(-12deg) skewY(0deg) scaleX(1); }
+    to { transform: rotate(-11deg) skewY(2.2deg) scaleX(1.015); } }
+/* Canada: large defined maple leaves, slow fall + sway */
+.hol-maple-leaf { position: absolute; top: -60px; pointer-events: none;
+    animation: hol-maple-fall linear infinite; will-change: transform; }
+@keyframes hol-maple-fall {
+    0% { transform: translate3d(0,-60px,0) rotate(0deg); }
+    25% { transform: translate3d(12px,28vh,0) rotate(55deg); }
+    50% { transform: translate3d(-9px,55vh,0) rotate(120deg); }
+    75% { transform: translate3d(10px,82vh,0) rotate(185deg); }
+    100% { transform: translate3d(-5px,112vh,0) rotate(250deg); } }
+/* India: faint Chakra, glow pulse exactly 3x then gone */
+.hol-chakra-wrap { position: absolute; left: 50%; top: 52%; width: 82%;
+    aspect-ratio: 1; transform: translate(-50%,-50%); opacity: .05;
+    animation: hol-chakra-pulse 2.6s ease-in-out 3 forwards; }
+.hol-chakra-wrap svg { width: 100%; height: 100%; display: block;
+    animation: hol-chakra-spin 30s linear infinite;
+    filter: drop-shadow(0 0 10px rgba(127,178,255,.55)); }
+@keyframes hol-chakra-spin { to { transform: rotate(360deg); } }
+@keyframes hol-chakra-pulse {
+    0% { opacity: .04; } 45% { opacity: .14; } 100% { opacity: .04; } }
+.hol-chakra-wrap.hol-chakra-done { display: none; }
+/* India bottom balloon bunches */
+.hol-bc-balloons { bottom: 0; width: 16%; max-width: 66px; min-width: 44px; }
+.hol-in-bunch { animation: hol-in-bob 4.4s ease-in-out infinite alternate;
+    transform-origin: 50% 100%; }
+.hol-bc-r .hol-in-bunch { animation-delay: -2.2s; }
+@keyframes hol-in-bob {
+    from { transform: translateY(2px) rotate(-1.6deg); }
+    to { transform: translateY(-4px) rotate(1.6deg); } }
+.hol-in-bal { transform-box: fill-box; transform-origin: 50% 100%;
+    animation: hol-in-sway 3.8s ease-in-out infinite alternate; }
+@keyframes hol-in-sway {
+    from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .hol-flag { animation: none; }
+    .hol-maple-layer, .hol-chakra-layer, .hol-chakra-wrap { display: none; }
+    .hol-in-bunch, .hol-in-bal { animation: none; }
+}
+
+/* v126: ALL holiday background animations slowed/gentler (Sankar) — snow 14-26s, Jan10 balloons 26-38s, TG leaves 18-29s, maple 24-36s, fountains/sparkles/hearts/eggs/balloons/spiders/flames/lights/flag-wave durations raised in rules above. */
