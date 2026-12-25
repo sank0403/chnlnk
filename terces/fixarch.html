@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CHN LNK Archive Fix</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background:#121214; color:#fff; margin:0; padding:24px; }
+  main { max-width:560px; margin:32px auto; background:#1a1a1e; border-radius:16px; padding:24px; }
+  code { background:#2a2a30; padding:2px 6px; border-radius:6px; word-break:break-all; }
+  a { color:#f5b83d; font-weight:700; }
+  label { display:block; font-weight:700; margin:18px 0 8px; }
+  input { width:100%; font-size:18px; padding:12px; border-radius:10px; border:1px solid #555; background:#121214; color:#fff; }
+  .hint { color:#b9b9c0; font-size:14px; line-height:1.5; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; margin-top:16px; }
+  button { font-size:16px; font-weight:800; padding:12px 18px; border:0; border-radius:10px; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  #previewBtn { background:#fff; color:#121214; }
+  #clearBtn { background:#d92b2b; color:#fff; }
+  #msg { min-height:24px; font-weight:700; }
+  .err { color:#ff6b6b; }
+  .done { color:#3ddc68; font-size:24px; font-weight:800; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; font-size:14px; }
+  th, td { border-bottom:1px solid #333; padding:8px 6px; text-align:left; vertical-align:top; }
+  th { color:#b9b9c0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CHN LNK Archive Fix</h1>
+  <p>Clear the archive result for the day number(s) you enter. Nothing is deleted until you preview and confirm.</p>
+  <p class="hint">Formats: <code>100</code> &nbsp; <code>100, 102</code> &nbsp; <code>100-105</code> &nbsp; <code>100-105, 112</code></p>
+
+  <label for="days">Day number(s)</label>
+  <input id="days" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 100-105, 112">
+  <div class="row">
+    <button id="previewBtn" type="button">Preview</button>
+    <button id="clearBtn" type="button" disabled>Clear these days</button>
+  </div>
+  <p id="msg" role="status"></p>
+  <div id="out"></div>
+  <p><a href="https://thechnlnk.com/">Back to CHN LNK</a></p>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  // PARSER START
+  var MAX_DAY = 10000;
+  var MAX_COUNT = 1000;
+  function parseDays(text) {
+    if (typeof text !== 'string' || !text.trim()) {
+      return { ok: false, error: 'Enter at least one day number.' };
+    }
+    var parts = text.split(',');
+    var seen = {};
+    var days = [];
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].trim();
+      if (!part) return { ok: false, error: 'Empty item — check commas.' };
+      var m = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+      if (!m) return { ok: false, error: 'Invalid: "' + part + '". Use numbers, commas and ranges like 100-105.' };
+      var start = Number(m[1]);
+      var end = m[2] === undefined ? start : Number(m[2]);
+      if (start < 1 || end < 1 || start > MAX_DAY || end > MAX_DAY) {
+        return { ok: false, error: 'Day numbers must be between 1 and ' + MAX_DAY + '.' };
+      }
+      if (end < start) return { ok: false, error: 'Range "' + part + '" goes backwards.' };
+      if (days.length + (end - start + 1) > MAX_COUNT + (end - start + 1)) {
+        return { ok: false, error: 'Too many days (max ' + MAX_COUNT + ').' };
+      }
+      for (var q = start; q <= end; q++) {
+        if (!seen[q]) { seen[q] = true; days.push(q); }
+        if (days.length > MAX_COUNT) return { ok: false, error: 'Too many days (max ' + MAX_COUNT + ').' };
+      }
+    }
+    days.sort(function (a, b) { return a - b; });
+    return { ok: true, days: days };
+  }
+  // PARSER END
+
+  var input = document.getElementById('days');
+  var previewBtn = document.getElementById('previewBtn');
+  var clearBtn = document.getElementById('clearBtn');
+  var msg = document.getElementById('msg');
+  var out = document.getElementById('out');
+  var previewed = null; // exact day list shown in preview; cleared on any edit
+
+  function fmt(v) { return v === null ? '(not set)' : v; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function table(days, phase, before) {
+    var html = '<table><tr><th>Day</th><th>archovercl</th><th>archstatcl</th></tr>';
+    days.forEach(function (q, idx) {
+      var over, stat;
+      if (phase === 'before') {
+        over = localStorage.getItem('archovercl' + q);
+        stat = localStorage.getItem('archstatcl' + q);
+      } else {
+        over = localStorage.getItem('archovercl' + q);
+        stat = localStorage.getItem('archstatcl' + q);
+        html += '<tr><td>#' + q + '</td><td>' + esc(fmt(before[idx].over)) + ' → ' +
+          esc(over === null ? '(deleted)' : over) + '</td><td>' + esc(fmt(before[idx].stat)) +
+          ' → ' + esc(stat === null ? '(deleted)' : stat) + '</td></tr>';
+        return;
+      }
+      html += '<tr><td>#' + q + '</td><td>' + esc(fmt(over)) + '</td><td>' + esc(fmt(stat)) + '</td></tr>';
+    });
+    return html + '</table>';
+  }
+
+  input.addEventListener('input', function () {
+    previewed = null;
+    clearBtn.disabled = true;
+    msg.textContent = '';
+    msg.className = '';
+  });
+
+  previewBtn.addEventListener('click', function () {
+    var r = parseDays(input.value);
+    if (!r.ok) {
+      previewed = null;
+      clearBtn.disabled = true;
+      out.innerHTML = '';
+      msg.textContent = r.error;
+      msg.className = 'err';
+      return;
+    }
+    previewed = r.days;
+    msg.className = '';
+    msg.textContent = r.days.length + ' day(s): ' + r.days.map(function (q) { return '#' + q; }).join(', ');
+    out.innerHTML = table(r.days, 'before');
+    clearBtn.disabled = false;
+    clearBtn.textContent = 'Clear ' + r.days.length + ' day(s)';
+  });
+
+  clearBtn.addEventListener('click', function () {
+    if (!previewed || !previewed.length) return;
+    var days = previewed.slice();
+    if (!window.confirm('Clear archive result for ' + days.length + ' day(s): ' +
+        days.map(function (q) { return '#' + q; }).join(', ') + '?')) return;
+    var before = days.map(function (q) {
+      return {
+        over: localStorage.getItem('archovercl' + q),
+        stat: localStorage.getItem('archstatcl' + q)
+      };
+    });
+    days.forEach(function (q) {
+      localStorage.removeItem('archovercl' + q);
+      localStorage.removeItem('archstatcl' + q);
+    });
+    var allGone = days.every(function (q) {
+      return localStorage.getItem('archovercl' + q) === null &&
+             localStorage.getItem('archstatcl' + q) === null;
+    });
+    out.innerHTML = table(days, 'after', before);
+    msg.textContent = allGone ? 'Done' : 'Some keys were not deleted';
+    msg.className = allGone ? 'done' : 'err';
+    previewed = null;
+    clearBtn.disabled = true;
+  });
+})();
+</script>
+</body>
+</html>
