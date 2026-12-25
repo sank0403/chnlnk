@@ -8650,3 +8650,95 @@ body:not(.archive-page):has(
     display: block;
     filter: drop-shadow(0 1px 2px rgba(0,0,0,0.55));
 }
+
+/* ============================================================
+   v123 (2026-12-25, Sankar): HOLIDAY BOARD DRESSING.
+   Injected by rdInitHoliday() in chnlnk.js on Dec 25 / Jan 1
+   only (local date, main game only — archive never injects,
+   so these rules match nothing there or on any other date).
+   Layers sit inside #board, pointer-events:none throughout.
+   #board z-index:0 while dressed makes it a stacking context
+   below the modal scrims (z-4): true modals hide the board
+   and its dressing (v118 rule), popups dim it — the cap/sign
+   (z-6/z-5 inside) can never paint over a modal. Rows z-2 sit
+   above snow/fireworks z-1 and below lights z-3 / sign z-5 /
+   cap z-6. Compact zoom: NY sign hides while zoomed (it would
+   clip in the board scroll box) and returns on unzoom; the
+   Santa cap is repositioned/rescaled by JS onto the zoomed
+   tile. Reduced motion: no snow/fireworks, steady lights.
+   ============================================================ */
+body.rd-holiday #board { position: relative; z-index: 0; }
+body.rd-holiday #board > div[id^="board"],
+body.rd-holiday #board .connector { position: relative; z-index: 2; }
+.xmas-layer { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; pointer-events: none; }
+.xmas-snow { z-index: 1; }
+.xmas-flake { position: absolute; top: -8px; border-radius: 50%; background: #fff;
+    animation: xmas-fall linear infinite; will-change: transform; }
+.xmas-flake.glyph { background: transparent; color: rgba(255,255,255,.85);
+    line-height: 1; text-shadow: 0 0 4px rgba(180,220,255,.8); }
+@keyframes xmas-fall {
+    0% { transform: translate3d(0,-10px,0); }
+    25% { transform: translate3d(var(--sway), 25vh, 0); }
+    50% { transform: translate3d(calc(var(--sway) * -1), 50vh, 0); }
+    75% { transform: translate3d(var(--sway), 75vh, 0); }
+    100% { transform: translate3d(0, 105vh, 0); }
+}
+.xmas-lights { z-index: 3; overflow: visible; }
+.xmas-lights svg { position: absolute; top: -4px; left: 0; width: 100%; height: 34px; overflow: visible; }
+.xmas-bulb { animation: xmas-twinkle 1.6s ease-in-out infinite alternate; }
+@keyframes xmas-twinkle { from { opacity: .55; } to { opacity: 1; } }
+.xmas-cap { position: absolute; pointer-events: none; z-index: 6;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); overflow: visible; }
+
+/* New Year: marquee sign + one warm-white firework per corner */
+.nyf-layer { position: absolute; inset: 0; overflow: hidden; border-radius: 14px;
+    pointer-events: none; z-index: 1; opacity: 0; transition: opacity .6s ease; }
+.nyf-layer.show { opacity: 1; }
+.nyf-spark { position: absolute; width: 4px; height: 4px; border-radius: 50%;
+    animation: nyf-burst 3.2s ease-out 1; animation-fill-mode: both;
+    will-change: transform, opacity; }
+.nyf-flash { position: absolute; width: 9px; height: 9px; border-radius: 50%;
+    transform: translate(-50%,-50%); background: #FFF3D6;
+    box-shadow: 0 0 24px 7px rgba(255,217,138,.85);
+    animation: nyf-flash 3.2s ease-out 1; animation-fill-mode: both; }
+.nyf-layer .nyf-spark, .nyf-layer .nyf-flash { animation-play-state: paused; }
+.nyf-layer.show .nyf-spark, .nyf-layer.show .nyf-flash { animation-play-state: running; }
+@keyframes nyf-burst {
+    0% { transform: translate(0,0) scale(1); opacity: 0; }
+    8% { opacity: 1; }
+    55% { opacity: .95; }
+    100% { transform: translate(var(--dx), calc(var(--dy) + 22px)) scale(.35); opacity: 0; }
+}
+@keyframes nyf-flash { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.4); }
+    10% { opacity: .9; } 35%, 100% { opacity: 0; transform: translate(-50%,-50%) scale(2.4); } }
+.nyl-sign { position: absolute; left: 50%; top: 0; transform: translate(-50%,-52%);
+    z-index: 5; pointer-events: none; display: flex; align-items: center;
+    gap: .85em; padding: .32em .8em .38em; border-radius: 999px;
+    background: rgba(18,18,20,.94); border: 1px solid rgba(245,184,61,.45);
+    box-shadow: 0 2px 10px rgba(0,0,0,.5);
+    font-size: min(20px,5.4vw); font-weight: 800; letter-spacing: .04em;
+    font-family: inherit; white-space: nowrap; }
+.nyl-word { display: flex; gap: .34em; }
+.nyl-letter { display: flex; flex-direction: column; align-items: center; gap: .14em;
+    color: #4A4232; transition: color .18s ease, text-shadow .18s ease; line-height: 1; }
+.nyl-dot { width: .24em; height: .24em; border-radius: 50%; background: #3A3428;
+    transition: background .18s ease, box-shadow .18s ease; }
+.nyl-letter.on { color: #FFF3D6;
+    text-shadow: 0 0 6px rgba(255,217,138,.95), 0 0 16px rgba(245,184,61,.75); }
+.nyl-letter.on .nyl-dot { background: #FFE9B8;
+    box-shadow: 0 0 7px 2px rgba(255,217,138,.85); }
+.nyl-sign.all .nyl-letter, .nyl-sign.steady .nyl-letter { color: #FFFFFF;
+    text-shadow: 0 0 8px rgba(255,233,184,1), 0 0 24px rgba(245,184,61,.95), 0 0 42px rgba(245,184,61,.6); }
+.nyl-sign.all, .nyl-sign.steady { border-color: rgba(255,217,138,.95);
+    box-shadow: 0 0 22px 4px rgba(245,184,61,.45), 0 2px 10px rgba(0,0,0,.5); }
+@media (max-width: 360px) {
+    .nyl-sign { font-size: 13px; transform: translate(-50%,-68%); }
+}
+/* Zoomed compact board is a scroll box: sign would clip at its
+   top edge — hide while zoomed, back on unzoom (letters keep
+   their lit state; sequence/fireworks are unaffected). */
+body.rd-zoomed .nyl-sign { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .xmas-snow, .nyf-layer { display: none; }
+    .xmas-bulb { animation: none; }
+}

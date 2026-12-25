@@ -5698,6 +5698,7 @@ function fitBoardTiles() {
     }
     rdStripPoolPass();
     rdMaybeLatchCompact();
+    rdHolidayPlaceCap(); // v123: no-op except Dec 25 / Jan 1
 }
 
 // =========================
@@ -5845,6 +5846,7 @@ function rdZoomRefit() {
     var size = rdZoomTileSize();
     if (size > 0) { board.style.setProperty("--tile", size + "px"); }
     board.style.setProperty("--spread", "0px");
+    rdHolidayPlaceCap(); // v123
 }
 
 function rdToggleZoom() {
@@ -5865,6 +5867,7 @@ function rdToggleZoom() {
         board.scrollTop = 0;
         btn.innerHTML = '<span class="rd-zoom-emoji" aria-hidden="true">🔍</span>';
         btn.setAttribute("aria-pressed", "true");
+        rdHolidayPlaceCap(); // v123: cap follows/rescales with zoomed tile
     } else {
         rdZoomed = false;
         document.body.classList.remove("rd-zoomed");
@@ -5923,6 +5926,200 @@ function rdStripPoolPass() {
 window.addEventListener("resize", fitBoardTiles);
 window.addEventListener("orientationchange", fitBoardTiles);
 if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function() { fitBoardTiles(); }); }
+// =========================
+// v123 (2026-12-25, Sankar): HOLIDAY BOARD DRESSING, main game
+// only (archive has its own JS and never runs this).
+//   Dec 25 (local date, every year): animated snowfall behind
+//     the tiles + warm-white string lights along the board top
+//     + a flat cartoon Santa cap perched on the top-left corner
+//     of the first playable tile ("2-0", first tile of the
+//     second row — not the prefilled first word). Cap width is
+//     117% of the tile, stays all game, letter stays readable.
+//     No sleigh, no greeting.
+//   Jan 1 (local date, every year): HAPPY NEW YEAR marquee sign
+//     straddling the board top; letters light one at a time
+//     (250ms), then all turn on together and STAY lit (no
+//     reset, no dimming); then ONE warm-white firework at each
+//     board corner, once only (no repetition), behind the
+//     tiles, then calm with the letters still lit. No sparkles,
+//     hat, confetti or bubbles. The sequence waits while a
+//     modal/popup is up so it is not spent behind one.
+//   Every other date: rdInitHoliday() returns immediately —
+//     nothing is injected, no listeners, zero behaviour change.
+// All layers live INSIDE #board with pointer-events:none, so
+// the v118 modal rules apply unchanged: the 4 true modals hide
+// the board (holiday layers with it), popups dim it. #board
+// gets z-index:0 while dressed (CSS) so the layers can never
+// paint over a scrim/modal. Compact zoom: the cap repositions
+// and rescales onto the zoomed tile (rdHolidayPlaceCap, called
+// from fit/zoom paths) and scrolls with it; the NY sign hides
+// while zoomed (it would clip in the scroll box) and returns
+// on unzoom. prefers-reduced-motion: no snow/fireworks, lights
+// steady, NY sign starts fully lit.
+// =========================
+var rdHolidayDone = false;
+
+function rdHolidayRng(seed) {
+    var s = seed;
+    return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+}
+
+function rdHolidaySnowHTML() {
+    var r = rdHolidayRng(20251225);
+    var h = '<div class="xmas-layer xmas-snow" aria-hidden="true">';
+    for (var i = 0; i < 70; i++) {
+        var glyph = i % 9 === 0;
+        var size = glyph ? 9 + r() * 5 : 2 + r() * 3.5;
+        var left = (r() * 100).toFixed(1), dur = (7 + r() * 8).toFixed(1);
+        var delay = (-r() * 15).toFixed(1), sway = (6 + r() * 16).toFixed(0);
+        var op = (0.35 + r() * 0.55).toFixed(2);
+        h += glyph
+            ? '<span class="xmas-flake glyph" style="left:' + left + '%;font-size:' + size + 'px;opacity:' + op + ';--sway:' + sway + 'px;animation-duration:' + dur + 's;animation-delay:' + delay + 's">❄</span>'
+            : '<span class="xmas-flake" style="left:' + left + '%;width:' + size + 'px;height:' + size + 'px;opacity:' + op + ';--sway:' + sway + 'px;animation-duration:' + dur + 's;animation-delay:' + delay + 's"></span>';
+    }
+    return h + '</div>';
+}
+
+function rdHolidayLightsHTML() {
+    var swags = [[6, 206], [206, 406]];
+    var wire = '', bulbs = '', n = 0;
+    for (var s = 0; s < swags.length; s++) {
+        var x0 = swags[s][0], x1 = swags[s][1];
+        var mid = (x0 + x1) / 2, sag = 20;
+        wire += '<path d="M' + x0 + ',2 Q' + mid + ',' + (2 + sag * 2) + ' ' + x1 + ',2" fill="none" stroke="#2E7D4F" stroke-width="1.6"/>';
+        for (var i = 1; i <= 7; i++) {
+            var t = i / 8;
+            var x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mid + t * t * x1;
+            var y = (1 - t) * (1 - t) * 2 + 2 * (1 - t) * t * (2 + sag * 2) + t * t * 2;
+            bulbs += '<line x1="' + x + '" y1="' + y + '" x2="' + x + '" y2="' + (y + 5) + '" stroke="#2E7D4F" stroke-width="1.4"/>'
+                + '<g class="xmas-bulb" style="animation-delay:' + (n * 0.23).toFixed(2) + 's;filter:drop-shadow(0 0 6px #FFD98A)">'
+                + '<circle cx="' + x + '" cy="' + (y + 9) + '" r="4.4" fill="#FFE9B8"/>'
+                + '<circle cx="' + (x - 1.3) + '" cy="' + (y + 7.6) + '" r="1.4" fill="#FFFDF4"/></g>';
+            n++;
+        }
+    }
+    return '<div class="xmas-layer xmas-lights" aria-hidden="true"><svg viewBox="0 0 412 40" preserveAspectRatio="none">' + wire + bulbs + '</svg></div>';
+}
+
+// Flat cartoon Santa cap (Sankar's reference): red dome, thick
+// diagonal white trim, drooping tip + round white pompom, bold
+// charcoal outline. Mirrored so the tip droops left.
+function rdHolidayCapSVG() {
+    return '<svg class="xmas-cap" viewBox="0 0 120 92" aria-hidden="true"><g transform="translate(120,0) scale(-1,1)">'
+        + '<path d="M23 63 C25 39 45 19 70 17 C90 15.5 105 29 108.5 47 C110 55 104 61 97 58 C90.5 55.5 87 47 85.5 39 C89 48 90.5 56 90 66 L34 70 C27 70 22.5 68 23 63 Z" fill="#E02323" stroke="#0B0B0D" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>'
+        + '<path d="M85.5 39 C87 47 90.5 55.5 97 58 C92 61 86 58 84 51 C82.5 46 83 41 85.5 39 Z" fill="#B8141C"/>'
+        + '<rect x="10" y="52" width="84" height="25" rx="12.5" transform="rotate(27 52 64.5)" fill="#FFFFFF" stroke="#0B0B0D" stroke-width="6.5"/>'
+        + '<circle cx="106" cy="68" r="12" fill="#FFFFFF" stroke="#0B0B0D" stroke-width="6.5"/>'
+        + '</g></svg>';
+}
+
+function rdHolidayFireworksHTML() {
+    var r = rdHolidayRng(20270101);
+    var palette = ['#FFFFFF', '#FFF3D6', '#FFE9B8', '#FFD98A'];
+    var bursts = [
+        { x: 9, y: 8, d: 0 }, { x: 91, y: 8, d: 0.8 },
+        { x: 9, y: 92, d: 1.6 }, { x: 91, y: 92, d: 2.4 }
+    ];
+    var h = '<div class="nyf-layer" aria-hidden="true">';
+    for (var b = 0; b < bursts.length; b++) {
+        var burst = bursts[b];
+        h += '<span class="nyf-flash" style="left:' + burst.x + '%;top:' + burst.y + '%;animation-delay:' + burst.d + 's"></span>';
+        for (var i = 0; i < 22; i++) {
+            var ang = (i / 22) * Math.PI * 2 + r() * 0.25;
+            var dist = 34 + r() * 34;
+            var dx = (Math.cos(ang) * dist).toFixed(0), dy = (Math.sin(ang) * dist).toFixed(0);
+            h += '<span class="nyf-spark" style="left:' + burst.x + '%;top:' + burst.y + '%;background:' + palette[i % palette.length] + ';box-shadow:0 0 8px 1px rgba(255,217,138,.9);--dx:' + dx + 'px;--dy:' + dy + 'px;animation-delay:' + burst.d + 's"></span>';
+        }
+    }
+    return h + '</div>';
+}
+
+function rdHolidaySignHTML() {
+    var words = ['HAPPY', 'NEW', 'YEAR'].map(function (w) {
+        return '<span class="nyl-word">' + w.split('').map(function (c) {
+            return '<span class="nyl-letter"><span class="nyl-dot"></span>' + c + '</span>';
+        }).join('') + '</span>';
+    }).join('');
+    return '<div class="nyl-sign" aria-hidden="true">' + words + '</div>';
+}
+
+// Cap follows the first playable tile through fit/resize/zoom.
+// Board-content coordinates (scroll offsets included) so while
+// zoomed it scrolls with its tile. Also stretches the snow /
+// fireworks layer over the zoomed scroll content; unzoomed the
+// layer is exactly the panel. No-op when no cap/layer exists
+// (every non-holiday load, and Jan 1 for the cap part).
+function rdHolidayPlaceCap() {
+    var board = document.getElementById("board");
+    if (!board) { return; }
+    var layer = board.querySelector(".xmas-snow, .nyf-layer");
+    if (layer) {
+        layer.style.height = document.body.classList.contains("rd-zoomed")
+            ? board.scrollHeight + "px" : "";
+    }
+    var cap = board.querySelector(".xmas-cap");
+    var tile = document.getElementById("2-0");
+    if (!cap || !tile) { return; }
+    var b = board.getBoundingClientRect(), t = tile.getBoundingClientRect();
+    if (!(t.width > 0)) { return; }
+    var w = t.width * 1.17, h = w * 92 / 120;
+    cap.style.width = w + "px";
+    cap.style.height = h + "px";
+    cap.style.left = (t.left - b.left + board.scrollLeft - w * 0.32) + "px";
+    cap.style.top = (t.top - b.top + board.scrollTop - h * 0.80) + "px";
+}
+
+function rdHolidayNewYearSequence() {
+    var letters = document.querySelectorAll(".nyl-letter");
+    var sign = document.querySelector(".nyl-sign");
+    var fireworks = document.querySelector(".nyf-layer");
+    if (!sign || !letters.length) { return; }
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+        letters.forEach(function (el) { el.classList.add("on"); });
+        sign.classList.add("all", "steady");
+        return; // no fireworks under reduced motion
+    }
+    // Wait out any modal/popup so the once-only sequence is seen.
+    if ((typeof anyModalOpen === "function" && anyModalOpen())
+        || document.querySelector(".dynamite-popup")) {
+        setTimeout(rdHolidayNewYearSequence, 700);
+        return;
+    }
+    letters.forEach(function (el, i) {
+        setTimeout(function () { el.classList.add("on"); }, 350 + i * 250);
+    });
+    var allAt = 350 + letters.length * 250;
+    setTimeout(function () { sign.classList.add("all"); }, allAt);
+    setTimeout(function () {
+        sign.classList.add("steady"); // stays lit — no reset/dim
+        if (fireworks) { fireworks.classList.add("show"); }
+    }, allAt + 1200);
+}
+
+function rdInitHoliday() {
+    if (rdHolidayDone) { return; }
+    var now = new Date();
+    var month = now.getMonth() + 1, date = now.getDate();
+    var isChristmas = month === 12 && date === 25;
+    var isNewYear = month === 1 && date === 1;
+    if (!isChristmas && !isNewYear) { return; }
+    var board = document.getElementById("board");
+    if (!board || !document.getElementById("2-0")) { return; }
+    rdHolidayDone = true;
+    document.body.classList.add("rd-holiday");
+    if (isChristmas) {
+        board.insertAdjacentHTML("afterbegin", rdHolidaySnowHTML());
+        board.insertAdjacentHTML("afterbegin", rdHolidayLightsHTML());
+        board.insertAdjacentHTML("beforeend", rdHolidayCapSVG());
+        rdHolidayPlaceCap();
+    } else {
+        board.insertAdjacentHTML("afterbegin", rdHolidayFireworksHTML());
+        board.insertAdjacentHTML("beforeend", rdHolidaySignHTML());
+        rdHolidayNewYearSequence();
+    }
+}
+
 // REDESIGN v71: one late strip pass after load, catching any pool a
 // browser's post-load settling (toolbar, font metrics) leaves behind.
 window.addEventListener("load", function() { setTimeout(rdStripPoolPass, 900); });
@@ -6586,6 +6783,7 @@ function initialize() {
 
 	showGame();
 	fitBoardTiles(); // REDESIGN v52 (presentation only): size the board's tiles now that #game is visible and measurable
+	rdInitHoliday(); // v123: Dec 25 / Jan 1 board dressing only; no-op other dates
     // Listen for Key Press
     document.addEventListener("keyup", (e) => {
         if ("KeyA" <= e.code && e.code <= "KeyZ") {
