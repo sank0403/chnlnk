@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CHN LNK Fix #176</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#121214; color:#fff; margin:0; padding:24px; }
+  main { max-width:520px; margin:40px auto; background:#1a1a1e; border-radius:16px; padding:24px; }
+  code { background:#2a2a30; padding:2px 6px; border-radius:6px; word-break:break-all; }
+  a { color:#f5b83d; font-weight:700; }
+  .done { color:#3ddc68; font-size:28px; font-weight:800; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CHN LNK Fix #176</h1>
+  <p>Deleting only the archive result for puzzle #176.</p>
+  <p>Before:<br>
+    <code>archovercl176</code> = <code id="before-over">…</code><br>
+    <code>archstatcl176</code> = <code id="before-stat">…</code>
+  </p>
+  <p>After:<br>
+    <code>archovercl176</code> = <code id="after-over">…</code><br>
+    <code>archstatcl176</code> = <code id="after-stat">…</code>
+  </p>
+  <p class="done" id="status">Working…</p>
+  <p><a href="./">Back to CHN LNK</a></p>
+</main>
+<script>
+(function () {
+  var beforeOver = localStorage.getItem('archovercl176');
+  var beforeStat = localStorage.getItem('archstatcl176');
+
+  document.getElementById('before-over').textContent =
+    beforeOver === null ? '(not set)' : beforeOver;
+  document.getElementById('before-stat').textContent =
+    beforeStat === null ? '(not set)' : beforeStat;
+
+  localStorage.removeItem('archovercl176');
+  localStorage.removeItem('archstatcl176');
+
+  var afterOver = localStorage.getItem('archovercl176');
+  var afterStat = localStorage.getItem('archstatcl176');
+
+  document.getElementById('after-over').textContent =
+    afterOver === null ? '(deleted)' : afterOver;
+  document.getElementById('after-stat').textContent =
+    afterStat === null ? '(deleted)' : afterStat;
+
+  document.getElementById('status').textContent =
+    (afterOver === null && afterStat === null) ? 'Done' : 'Not deleted';
+})();
+</script>
+</body>
+</html>
